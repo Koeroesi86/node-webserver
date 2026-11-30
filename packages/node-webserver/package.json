@@ -61,7 +61,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.2",
     "@types/pidusage": "^2.0.5",
-    "etag": "^1.8.1",
+    "etag": "^2.0.0",
     "jest": "^30.5.2",
     "mime-types": "^3.0.2",
     "rimraf": "^6.1.4",
