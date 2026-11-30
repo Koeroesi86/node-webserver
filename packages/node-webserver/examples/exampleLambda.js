@@ -1,7 +1,7 @@
 const { resolve } = require('path');
 const fs = require('fs');
 const mime = require('mime-types');
-const etag = require('etag');
+const { etag } = require('etag');
 
 module.exports.handler = (event, context, callback) => {
   const path = `${event.path.replace(/\.{2,}/, '')}${/\/$/.test(event.path) ? 'index.html' : ''}`;
