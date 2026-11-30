@@ -28,6 +28,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-prettier": "^5.5.7",
     "fallow": "3.47.0",
+    "fallow-type-aware": "3.47.0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "vitepress": "^1.6.4"
