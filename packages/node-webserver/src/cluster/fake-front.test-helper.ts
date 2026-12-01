@@ -1,5 +1,6 @@
 import type { FrontHandle, FrontMessage, FrontProcess, PrimaryMessage } from '../types';
 
+// fallow-ignore-next-line dead-code
 export interface FakeFront {
   front: FrontProcess;
   sent: PrimaryMessage[];
