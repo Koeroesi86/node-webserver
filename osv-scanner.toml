@@ -2,11 +2,6 @@
 # Everything else fails the osv-scan job (.github/workflows/security.yml).
 
 [[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = 2027-01-09
-reason = "deepmerge has no fixed version. Only reached through jest-config of the test tooling, not published"
-
-[[IgnoredVulns]]
 id = "GHSA-3g3m-2fjr-6pw4"
 ignoreUntil = 2027-01-09
 reason = "glob 10 and 13 are pulled in by the jest coverage tooling (test-exclude) and the fix is a major version of a dev dependency, not published"
@@ -20,3 +15,8 @@ reason = "minimatch 3, 9 and 10 are pulled in by glob and jest tooling and the f
 id = "GHSA-qxr8-q827-836c"
 ignoreUntil = 2027-01-09
 reason = "glob 13 is pulled in by jest and the advisory lists no fixed 13.x release. Only reached through the test tooling, not published"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-01-09
+reason = "minimatch 9 and 10 are pulled in by glob and jest tooling and the only fixed release is 11.0.8, a major version of a dev dependency, not published"
