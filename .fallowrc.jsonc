@@ -19,7 +19,9 @@
   // the exports of the published packages are used by their users, not by the repository
   "publicPackages": ["@koeroesi86/*"],
   // node-worker-express exports the budget of the worker pool next to its middleware, as it always did: it is what its `workerBudget` option takes
-  "ignoreExports": { "file": "**/index.ts", "exports": ["*"] }
+  "ignoreExports": [
+    { "file": "**/index.ts", "exports": ["*"] }
+  ],
   "rules": {
     // errors: dead code stops the build
     "unused-files": "error",

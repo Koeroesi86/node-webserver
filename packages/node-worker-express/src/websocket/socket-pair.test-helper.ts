@@ -19,6 +19,7 @@ export const createSocketPair = async () => {
   };
 };
 
+// fallow-ignore-next-line dead-code
 /** everything the socket receives, once it is closed */
 export const readUntilClosed = (socket: net.Socket) =>
   new Promise<string>((resolve) => {
