@@ -11,6 +11,9 @@ describe('createProbe', () => {
     await fs.writeFile(path.join(root, 'file.txt'), 'content');
   });
 
+  /** the spies sit on the shared module, so they also see what the runner asks the file system: only the paths of the test count */
+  const askedAbout = (spy: jest.SpyInstance) => spy.mock.calls.map(([fileName]) => String(fileName)).filter((fileName) => fileName.startsWith(root));
+
   afterAll(() => fs.rm(root, { recursive: true, force: true }));
 
   afterEach(() => {
@@ -36,7 +39,7 @@ describe('createProbe', () => {
     await probe.exists(path.join(root, 'file.txt'));
     await probe.exists(path.join(root, 'file.txt'));
 
-    expect(access).toHaveBeenCalledTimes(2);
+    expect(askedAbout(access)).toEqual([path.join(root, 'missing.txt'), path.join(root, 'file.txt')]);
   });
 
   it('asks once when requests ask at the same time', async () => {
@@ -45,7 +48,7 @@ describe('createProbe', () => {
 
     await Promise.all(Array.from({ length: 50 }, () => probe.stat(path.join(root, 'file.txt'))));
 
-    expect(stat).toHaveBeenCalledTimes(1);
+    expect(askedAbout(stat)).toEqual([path.join(root, 'file.txt')]);
   });
 
   it('asks again when the answer is older than the time to live', async () => {
@@ -57,7 +60,7 @@ describe('createProbe', () => {
     jest.advanceTimersByTime(1000);
     await probe.exists(path.join(root, 'file.txt'));
 
-    expect(access).toHaveBeenCalledTimes(2);
+    expect(askedAbout(access)).toEqual([path.join(root, 'file.txt'), path.join(root, 'file.txt')]);
   });
 
   it('notices a file that appears once the answer expired', async () => {
@@ -79,6 +82,6 @@ describe('createProbe', () => {
     await createProbe().exists(path.join(root, 'file.txt'));
     await createProbe().exists(path.join(root, 'file.txt'));
 
-    expect(access).toHaveBeenCalledTimes(2);
+    expect(askedAbout(access)).toEqual([path.join(root, 'file.txt'), path.join(root, 'file.txt')]);
   });
 });
