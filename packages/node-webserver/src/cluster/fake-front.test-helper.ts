@@ -1,6 +1,6 @@
 import type { FrontHandle, FrontMessage, FrontProcess, PrimaryMessage } from '../types';
 
-// fallow-ignore-next-line dead-code
+// fallow-ignore-next-line unused-type -- test helper
 export interface FakeFront {
   front: FrontProcess;
   sent: PrimaryMessage[];
@@ -9,7 +9,7 @@ export interface FakeFront {
   exit: (code: number | null, signal?: string) => void;
 }
 
-/** a fork that starts no process, and the fronts it was asked for */
+// fallow-ignore-next-line unused-export -- test helper
 export const createFakeFork = () => {
   const fronts: FakeFront[] = [];
 

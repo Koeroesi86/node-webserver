@@ -19,8 +19,7 @@ export const createSocketPair = async () => {
   };
 };
 
-// fallow-ignore-next-line dead-code
-/** everything the socket receives, once it is closed */
+// fallow-ignore-next-line unused-export -- test helper
 export const readUntilClosed = (socket: net.Socket) =>
   new Promise<string>((resolve) => {
     const chunks: Buffer[] = [];
