@@ -112,9 +112,149 @@ Two hooks run **before every tool use** that matches their criteria:
 
 ---
 
-## LM Studio Skills (MCP)
+## Git Hooks & Standards Gates
 
-The project defines 6 specialized skills for different workflow stages. These are configured as MCP tools in the `.claude/skills/` folder.
+### Pre-Tool-Use Hooks (`.claude/settings.json`)
+
+Two hooks run **before every tool use** that matches their criteria:
+
+#### 1. `standards-gate.sh`
+```bash
+.claude/hooks/standards-gate.sh
+```
+
+**Purpose**: Enforce project standards that ESLint cannot see.
+
+**Blocks**:
+- ❌ `prettier --write` - ignores 160-column limit
+- ❌ Pushing to `master` branch directly
+- ❌ PR comments via CLI (`gh pr comment`, `gh pr review`)
+- ❌ Using `--no-verify` flag on git commands
+- ❌ Layout violations (checked by `tools/dist/scripts/check-layout.js`)
+
+**Requirements**: Needs `jq` on PATH. Skips silently if missing.
+
+#### 2. `fallow-gate.sh`
+```bash
+.claude/hooks/fallow-gate.sh
+```
+
+**Purpose**: Audit code quality before commits/pushes using [Fallow](https://github.com/Koeroesi86/fallow).
+
+**Blocks on**:
+- Complexity violations (cyclomatic >20, cognitive >15, CRAP >30)
+- Unused files/exports/dependencies
+- Cross-boundary imports that violate `.fallowrc.jsonc` rules
+- Duplicate code patterns
+
+**Requirements**: Needs `jq` and `pnpm` on PATH. Skips silently if missing.
+
+### Post-Tool-Use Hooks
+
+#### 3. `eslint-fix.sh` (Write/Edit hooks)
+```bash
+.claude/hooks/eslint-fix.sh
+```
+
+**Purpose**: Auto-format TypeScript files written by Claude with ESLint + Prettier.
+
+**Triggered on**: File write/edit operations matching "Edit|Write" pattern.
+
+**Behavior**: Only runs on `.ts` files in project directory, pipes to `eslint --fix`.
+
+---
+
+## LM Studio Skills (MCP) with Local Models
+
+The project defines 6 specialized skills for different workflow stages. These are configured as MCP tools in the `.claude/skills/` folder and can be run with **local models** via Bionic MCP Server in LM Studio.
+
+### Configuration Files
+
+See [`.claude/configs/README.md`](.claude/configs/README.md) for full setup instructions.
+
+- **`bionic-mcp-config.json`**: Active MCP server configuration with model mappings
+- **`skill-models.jsonc`**: Human-readable documentation of skill-to-model rationale
+
+### Available Skills & Local Model Assignments
+
+| Skill | Trigger Phrase | Default Model (LM Studio) | Purpose |
+|-------|---------------|---------------------------|---------|
+| [`check-ci`](#1-check-ci) | "ci failed", "check ci", "/check-ci" | **Qwen3.5 9B** | Diagnose CI failures and report root causes |
+| [`close-merged-branches`](#2-close-merged-branches) | "delete merged branches", "prune branches" | **Qwen3.5 9B** | Find local branches that can be safely deleted after PR merge |
+| [`open-pr`](#3-open-pr) | "open pr", "create pr", "/open-pr" | **Gemma4 26B** | Create PR with filled template, package publishing info |
+| [`task-gaps`](#4-task-gaps) | "task gaps", "/task-gaps" | **Gemma4 26B** | Review GitHub issues for ambiguities/gaps before implementation |
+| [`verify-change`](#5-verify-change) | "verify", "verify change", "/verify-change" | **Qwen3.5 9B** | Run required checks (lint, build, test, integration) |
+| [`verify-task`](#6-verify-task) | "verify task", "/verify-task" | **Gemma4 26B** | Gap analysis comparing branch against GitHub issue requirements |
+
+### LM Studio Setup for Local Models
+
+To use these skills with your local models in LM Studio:
+
+1. **Install the Bionic MCP Server** in LM Studio
+2. **Configure model mappings**: See [`.claude/configs/bionic-mcp-config.json`](.claude/configs/bionic-mcp-config.json)
+3. **Model assignments by skill type**:
+   - **Qwen3.5 9B**: Lightweight tasks (CI diagnosis, branch parsing, command execution)
+   - **Gemma4 26B**: Complex reasoning (requirement analysis, gap detection, PR template logic)
+
+### Model Rationale
+
+#### Qwen3.5 9B — Small Model Tasks ✅
+These skills benefit from tool execution and have straightforward reasoning:
+
+1. **check-ci** → Parses CI logs, identifies errors, suggests fixes
+   - Tool use compensates for lighter reasoning model
+   - Log parsing is pattern-matching, not deep reasoning
+
+2. **close-merged-branches** → Extracts branch info from script output
+   - Simple text extraction and formatting
+   - No complex decision-making needed
+
+3. **verify-change** → Runs verification commands (lint, build, test)
+   - Command execution + result reporting
+   - Clear pass/fail outcomes, minimal ambiguity
+
+#### Gemma4 26B — Large Model Tasks 🧠
+These skills require multi-step reasoning and judgment:
+
+1. **task-gaps** → Reviews GitHub issues for ambiguities/inconsistencies/gaps
+   - Needs to analyze requirements against current codebase
+   - Detects subtle logical inconsistencies
+   - Multi-step analysis with unclear boundaries
+
+2. **open-pr** → Creates PRs with package publishing logic
+   - Must understand dependency trees (which packages publish when others change)
+   - Accurate template filling with conditional sections
+   - Deterministic output for CI compatibility
+
+3. **verify-task** → Compares branch against issue requirements
+   - Judge each requirement as ✅ Done / ⚠️ Partial / ❌ Missing
+   - Read tests to verify implementation completeness
+   - Complex judgment calls across multiple files
+
+### Quick Setup in LM Studio
+
+```bash
+# 1. Ensure both models are loaded in LM Studio
+cd /home/krisz/Development/node-webserver
+
+# 2. Copy configuration (LM Studio MCP server will auto-detect)
+# Or manually configure in your LM Studio MCP settings:
+{
+  "name": "bionic-node-webserver",
+  "command": "/path/to/bionic-mcp-server",
+  "configPath": ".claude/configs/bionic-mcp-config.json"
+}
+
+# 3. Restart LM Studio MCP servers
+```
+
+**See `.claude/configs/README.md` for detailed setup steps.**
+
+### Skills Documentation (continued below)
+
+---
+
+## Working with the Codebase
 
 ### Available Skills
 

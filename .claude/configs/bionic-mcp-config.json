@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json.schemastore.org/mcp-server-config.json",
+  "version": "1.0",
+  "name": "bionic-mcp-local",
+  "description": "Bionic MCP Server with local model configuration for node-webserver project",
+  
+  // Configuration for LM Studio's Bionic MCP integration
+  "lmStudio": {
+    "enabled": true,
+    "autoDiscover": false
+  },
+  
+  // Project root (where .claude folder is located)
+  "projectRoot": "/home/krisz/Development/node-webserver",
+  
+  // Model configuration per skill
+  "modelsPerSkill": {
+    // Mapping from skill name to model identifier in your LM Studio instance
+    "check-ci": {
+      "modelIdentifier": "qwen3.5-9b",
+      "reasoning": "CI diagnostics with log parsing - straightforward reasoning"
+    },
+    "close-merged-branches": {
+      "modelIdentifier": "qwen3.5-9b", 
+      "reasoning": "Simple script output parsing - lightweight task"
+    },
+    "open-pr": {
+      "modelIdentifier": "gemma-4-26b",
+      "reasoning": "PR template with package dependency logic - needs accuracy"
+    },
+    "task-gaps": {
+      "modelIdentifier": "gemma-4-26b",
+      "reasoning": "Complex ambiguity/gap detection - requires deep reasoning"
+    },
+    "verify-change": {
+      "modelIdentifier": "qwen3.5-9b",
+      "reasoning": "Command execution + output reporting - straightforward with tools"
+    },
+    "verify-task": {
+      "modelIdentifier": "gemma-4-26b",
+      "reasoning": "Requirement comparison judgment - complex reasoning"
+    }
+  },
+  
+  // Default model for all skills (fallback if not specified above)
+  "defaultModel": {
+    "identifier": "qwen3.5-9b",
+    "displayName": "Qwen3.5 9B - Small Model"
+  },
+  
+  // Tool execution settings
+  "toolSettings": {
+    "maxToolCallsPerSkill": 10,
+    "timeoutMs": 60000,
+    "allowShellAccess": true,
+    "shellCommandsAllowed": [
+      "bash",
+      "node", 
+      "pnpm",
+      "git",
+      "grep",
+      "cat"
+    ],
+    "restrictedPaths": [
+      "/home/krisz/Development/node-webserver",
+      ".claude",
+      "docs/guides",
+      "packages",
+      "tools/src/scripts"
+    ]
+  },
+  
+  // Skill-specific configurations
+  "skillOverrides": {
+    "check-ci": {
+      "maxToolCalls": 5,
+      "preferredTools": ["Read", "Bash"],
+      "notes": "Keep tool calls minimal to avoid context overload on small model"
+    },
+    
+    "task-gaps": {
+      "maxToolCalls": 8,
+      "allowedModels": ["gemma-4-26b"],
+      "reasoning": "Complex ambiguity detection requires large model - no fallback allowed"
+    },
+    
+    "verify-task": {
+      "maxToolCalls": 10,
+      "preferredTools": ["Read", "Grep", "Glob", "Bash"],
+      "allowedModels": ["gemma-4-26b"],
+      "reasoning": "Multi-step requirement comparison needs large model"
+    }
+  },
+  
+  // Context management for small models (qwen3.5-9b)
+  "contextOptimization": {
+    "enableForSmallModels": true,
+    "smallModelIdentifiers": ["qwen3.5-9b"],
+    "optimizations": [
+      "Summarize long file outputs before passing to model",
+      "Split multi-step reasoning into sequential tool calls",
+      "Limit context window for simple tasks"
+    ]
+  },
+  
+  // Logging and debugging
+  "logging": {
+    "level": "info",
+    "logModelSelections": true,
+    "logToolCalls": false,
+    "outputPath": ".claude/logs/skill-usage.jsonl"
+  }
+}
