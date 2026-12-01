@@ -52,7 +52,8 @@
     "rules": [
       { "from": "node-worker", "allow": [] },
       { "from": "node-lambda-invoke", "allow": ["node-worker"] },
-      { "from": "tools", "allow": [] },
+      // tools loads the benchmark channel from node-worker via its pool entry (see load-create-channel.ts)
+      { "from": "tools", "allow": ["node-worker"] },
       { "from": "node-worker-express", "allow": ["node-worker"] },
       // node-worker for the line splitter of its pool, and for what node-worker-express re-exports of it (the budget of the workers, the types of the protocol)
       { "from": "node-webserver", "allow": ["node-worker-express", "node-lambda-invoke", "node-worker"] },
