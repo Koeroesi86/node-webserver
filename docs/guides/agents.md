@@ -1,12 +1,52 @@
 # Agents Guide
 
-This guide documents the complete setup for working with Claude (and compatible agents) in this project, including LM Studio-specific configurations from `.claude/`, relevant documentation references, and optimizations based on recurring themes found in the codebase.
+This guide documents the complete setup for working with **Claude** and **LM Studio** in this project, including all `.claude/` folder configurations (hooks, rules, skills), LM Studio local model support via Bionic MCP Server, optimizations based on recurring themes found in the codebase, and clear instructions for using skills with both Claude's native models AND your local LM Studio models.
+
+---
+
+## Key Questions Answered
+
+### ✅ Can I use the same skills with both LM Studio and Claude?
+
+**YES**, but they use different model routing strategies:
+
+| Scenario | Model Source | Example Models Used |
+|----------|--------------|---------------------|
+| **Claude Code CLI** | Claude's native API (paid) | Sonnet 3.5, Haiku, Opus (as defined in SKILL.md) |
+| **LM Studio + Bionic MCP** | Your local models (free/open-source) | Qwen3.5 9B (small), Gemma4 26B (large) |
+| **Hybrid** | Choose via config | Override per-skill or globally in `bionic-mcp-config.json` |
+
+### ✅ Which model is used when?
+
+The Bionic MCP Server automatically selects the appropriate model based on:
+
+1. **Configuration file**: `bionic-mcp-config.json` defines skill-to-model mappings
+2. **Skill complexity**: Simple tasks → Qwen3.5 9B; Complex reasoning → Gemma4 26B
+3. **User override**: You can change models per-skill or set a default
+
+### ✅ How do I switch between Claude and LM Studio?
+
+**For Claude Code CLI:**
+- Skills use the model specified in each `SKILL.md` file (sonnet, haiku, opus)
+- No additional configuration needed - Claude's native MCP integration handles this
+
+**For LM Studio + Bionic MCP Server:**
+1. Install Bionic MCP Server plugin in LM Studio
+2. Copy `.claude/configs/bionic-mcp-config.json` to your LM Studio MCP config location
+3. Ensure Qwen3.5 9B and Gemma4 26B are loaded/available in LM Studio
+4. When you call a skill (e.g., "check ci"), Bionic automatically routes it to the configured local model
+
+**To override models:**
+- Edit `bionic-mcp-config.json` under `modelsPerSkill` section
+- Change any `modelIdentifier` value to your desired local model name in LM Studio
+
+---
 
 ## Overview
 
 - **Primary Reference**: [`CLAUDE.md`](../CLAUDE.md) - The authoritative source for all coding conventions, hooks, rules, and workflow requirements
 - **Documentation**: [`docs/`](../docs/) - Architecture, behavior, configuration guides
-- **LM Studio Configs**: [`.claude/hooks/`**, `.claude/rules/`, `.claude/skills/`] - Project-specific hooks, custom rules, and MCP skills
+- **LM Studio Configs**: [`.claude/hooks/`, `.claude/rules/`, `.claude/skills/`] - Project-specific hooks, custom rules, and MCP skills for both Claude and LM Studio
 
 ---
 
@@ -14,11 +54,12 @@ This guide documents the complete setup for working with Claude (and compatible 
 
 1. [Working with the Codebase](#working-with-the-codebase)
 2. [Git Hooks & Standards Gates](#git-hooks--standards-gates)
-3. [LM Studio Skills (MCP)](#lm-studio-skills-mcp)
-4. [Custom Rules](#custom-rules)
-5. [Verification Workflow](#verification-workflow)
-6. [Pull Request Best Practices](#pull-request-best-practices)
-7. [Optimizations & Patterns](#optimizations--patterns)
+3. [LM Studio Skills (MCP) - Model Routing Explained](#lm-studio-skills-mcp-model-routing-explained)
+4. [How to Use Skills with Both Claude and LM Studio](#how-to-use-skills-with-both-claude-and-lm-studio)
+5. [Custom Rules](#custom-rules)
+6. [Verification Workflow](#verification-workflow)
+7. [Pull Request Best Practices](#pull-request-best-practices)
+8. [Optimizations & Patterns](#optimizations--patterns)
 
 ---
 
@@ -34,7 +75,7 @@ node-webserver/
 │   └── ...                     # Other packages in workspace
 ├── tools/                       # Internal tools, load tests (k6), versioning
 ├── docs/                        # VitePress documentation site
-├── .claude/                     # LM Studio specific configs (hooks, rules, skills)
+├── .claude/                     # LM Studio specific configs (hooks, rules, skills) - shared with Claude
 ├── .github/workflows/           # CI pipelines
 └── CLAUDE.md                    # Main agent reference document
 ```
@@ -112,73 +153,57 @@ Two hooks run **before every tool use** that matches their criteria:
 
 ---
 
-## Git Hooks & Standards Gates
+## LM Studio Skills (MCP) - Model Routing Explained
 
-### Pre-Tool-Use Hooks (`.claude/settings.json`)
+The project defines 6 specialized skills for different workflow stages. These are configured as MCP tools via the `.claude/skills/` folder and can be run with **local models** through the Bionic MCP Server in LM Studio, OR with Claude's native models when using Claude Code CLI.
 
-Two hooks run **before every tool use** that matches their criteria:
+### How Model Routing Works
 
-#### 1. `standards-gate.sh`
-```bash
-.claude/hooks/standards-gate.sh
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    When you call a skill                     │
+├─────────────────────────────────────────────────────────────┤
+│                                                              │
+│  ┌──────────────────┬─────────────────────────────────────┐ │
+│  │   Input          │   Model Selection Logic             │ │
+│  ├──────────────────┼─────────────────────────────────────┤ │
+│  │ "check ci"       │ Claude Code CLI → SKILL.md model    │ │
+│  │                  │ (sonnet/haiku/opus)                 │ │
+│  │                  │                                     │ │
+│  │ "check ci"       │ LM Studio + Bionic MCP              │ │
+│  │                  │ → bionic-mcp-config.json model      │ │
+│  │                  │ (qwen3.5-9b/gemma-4-26b)           │ │
+│  └──────────────────┴─────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-**Purpose**: Enforce project standards that ESLint cannot see.
+### Configuration Files Reference
 
-**Blocks**:
-- ❌ `prettier --write` - ignores 160-column limit
-- ❌ Pushing to `master` branch directly
-- ❌ PR comments via CLI (`gh pr comment`, `gh pr review`)
-- ❌ Using `--no-verify` flag on git commands
-- ❌ Layout violations (checked by `tools/dist/scripts/check-layout.js`)
+| File | Purpose | Used By |
+|------|---------|---------|
+| [`docs/guides/agents.md`](./agents.md) | This guide - documentation for all agents | Humans |
+| [`.claude/skills/*.SKILL.md`](.claude/skills/) | Skill definitions (name, description, default model, allowed tools) | Claude Code CLI, Bionic MCP discovery |
+| [`.claude/configs/bionic-mcp-config.json`](.claude/configs/bionic-mcp-config.json) | **LM Studio only** - maps skills to local models | LM Studio + Bionic MCP Server |
+| [`.claude/configs/skill-models.jsonc`](.claude/configs/skill-models.jsonc) | Human-readable documentation of skill-to-model rationale | Humans reading configs |
+| [`docs/agents-refactor.md`](./agents-refactor.md) | Alternative format for LM Studio reference (optional) | LM Studio users |
 
-**Requirements**: Needs `jq` on PATH. Skips silently if missing.
+### Available Skills & Model Assignments
 
-#### 2. `fallow-gate.sh`
-```bash
-.claude/hooks/fallow-gate.sh
-```
+#### Claude Code CLI (Default Models from SKILL.md)
 
-**Purpose**: Audit code quality before commits/pushes using [Fallow](https://github.com/Koeroesi86/fallow).
+| Skill | Trigger Phrase | Default Model (Claude) | Purpose |
+|-------|---------------|------------------------|---------|
+| [`check-ci`](#1-check-ci) | "ci failed", "check ci", "/check-ci" | Sonnet 3.5 | Diagnose CI failures and report root causes |
+| [`close-merged-branches`](#2-close-merged-branches) | "delete merged branches", "prune branches" | Haiku | Find local branches that can be safely deleted after PR merge |
+| [`open-pr`](#3-open-pr) | "open pr", "create pr", "/open-pr" | Sonnet 3.5 | Create PR with filled template, package publishing info |
+| [`task-gaps`](#4-task-gaps) | "task gaps", "/task-gaps" | Opus | Review GitHub issues for ambiguities/gaps before implementation |
+| [`verify-change`](#5-verify-change) | "verify", "verify change", "/verify-change" | Sonnet 3.5 | Run required checks (lint, build, test, integration) |
+| [`verify-task`](#6-verify-task) | "verify task", "/verify-task" | Opus | Gap analysis comparing branch against GitHub issue requirements |
 
-**Blocks on**:
-- Complexity violations (cyclomatic >20, cognitive >15, CRAP >30)
-- Unused files/exports/dependencies
-- Cross-boundary imports that violate `.fallowrc.jsonc` rules
-- Duplicate code patterns
+#### LM Studio + Bionic MCP Server (Local Models from bionic-mcp-config.json)
 
-**Requirements**: Needs `jq` and `pnpm` on PATH. Skips silently if missing.
-
-### Post-Tool-Use Hooks
-
-#### 3. `eslint-fix.sh` (Write/Edit hooks)
-```bash
-.claude/hooks/eslint-fix.sh
-```
-
-**Purpose**: Auto-format TypeScript files written by Claude with ESLint + Prettier.
-
-**Triggered on**: File write/edit operations matching "Edit|Write" pattern.
-
-**Behavior**: Only runs on `.ts` files in project directory, pipes to `eslint --fix`.
-
----
-
-## LM Studio Skills (MCP) with Local Models
-
-The project defines 6 specialized skills for different workflow stages. These are configured as MCP tools in the `.claude/skills/` folder and can be run with **local models** via Bionic MCP Server in LM Studio.
-
-### Configuration Files
-
-See [`.claude/configs/README.md`](.claude/configs/README.md) for full setup instructions.
-
-- **`bionic-mcp-config.json`**: Active MCP server configuration with model mappings
-- **`skill-models.jsonc`**: Human-readable documentation of skill-to-model rationale
-
-### Available Skills & Local Model Assignments
-
-| Skill | Trigger Phrase | Default Model (LM Studio) | Purpose |
-|-------|---------------|---------------------------|---------|
+| Skill | Trigger Phrase | Local Model (LM Studio) | Purpose |
+|-------|---------------|------------------------|---------|
 | [`check-ci`](#1-check-ci) | "ci failed", "check ci", "/check-ci" | **Qwen3.5 9B** | Diagnose CI failures and report root causes |
 | [`close-merged-branches`](#2-close-merged-branches) | "delete merged branches", "prune branches" | **Qwen3.5 9B** | Find local branches that can be safely deleted after PR merge |
 | [`open-pr`](#3-open-pr) | "open pr", "create pr", "/open-pr" | **Gemma4 26B** | Create PR with filled template, package publishing info |
@@ -186,254 +211,143 @@ See [`.claude/configs/README.md`](.claude/configs/README.md) for full setup inst
 | [`verify-change`](#5-verify-change) | "verify", "verify change", "/verify-change" | **Qwen3.5 9B** | Run required checks (lint, build, test, integration) |
 | [`verify-task`](#6-verify-task) | "verify task", "/verify-task" | **Gemma4 26B** | Gap analysis comparing branch against GitHub issue requirements |
 
-### LM Studio Setup for Local Models
-
-To use these skills with your local models in LM Studio:
-
-1. **Install the Bionic MCP Server** in LM Studio
-2. **Configure model mappings**: See [`.claude/configs/bionic-mcp-config.json`](.claude/configs/bionic-mcp-config.json)
-3. **Model assignments by skill type**:
-   - **Qwen3.5 9B**: Lightweight tasks (CI diagnosis, branch parsing, command execution)
-   - **Gemma4 26B**: Complex reasoning (requirement analysis, gap detection, PR template logic)
-
-### Model Rationale
+### Model Assignment Rationale
 
 #### Qwen3.5 9B — Small Model Tasks ✅
-These skills benefit from tool execution and have straightforward reasoning:
+
+These skills benefit from tool execution and have straightforward reasoning patterns:
 
 1. **check-ci** → Parses CI logs, identifies errors, suggests fixes
    - Tool use compensates for lighter reasoning model
    - Log parsing is pattern-matching, not deep reasoning
+   - Clear structure of CI failures makes this deterministic
 
 2. **close-merged-branches** → Extracts branch info from script output
    - Simple text extraction and formatting
-   - No complex decision-making needed
+   - No complex decision-making needed - script tells you what's merged
+   - Straightforward JSON parsing
 
 3. **verify-change** → Runs verification commands (lint, build, test)
    - Command execution + result reporting
    - Clear pass/fail outcomes, minimal ambiguity
+   - Binary results (pass or fail) don't need complex reasoning
 
 #### Gemma4 26B — Large Model Tasks 🧠
+
 These skills require multi-step reasoning and judgment:
 
 1. **task-gaps** → Reviews GitHub issues for ambiguities/inconsistencies/gaps
    - Needs to analyze requirements against current codebase
-   - Detects subtle logical inconsistencies
-   - Multi-step analysis with unclear boundaries
+   - Detects subtle logical inconsistencies across multiple sources
+   - Multi-step analysis with unclear boundaries (ambiguity detection)
 
 2. **open-pr** → Creates PRs with package publishing logic
    - Must understand dependency trees (which packages publish when others change)
-   - Accurate template filling with conditional sections
-   - Deterministic output for CI compatibility
+   - Accurate template filling with conditional sections based on changed files
+   - Deterministic output required for CI compatibility
+   - Package dependency matrix requires careful reasoning
 
 3. **verify-task** → Compares branch against issue requirements
    - Judge each requirement as ✅ Done / ⚠️ Partial / ❌ Missing
    - Read tests to verify implementation completeness
-   - Complex judgment calls across multiple files
+   - Complex judgment calls across multiple files and sources
+   - Requires understanding of acceptance criteria vs. actual code
 
-### Quick Setup in LM Studio
+### Quick Setup in LM Studio (for Local Models)
 
 ```bash
 # 1. Ensure both models are loaded in LM Studio
 cd /home/krisz/Development/node-webserver
 
-# 2. Copy configuration (LM Studio MCP server will auto-detect)
-# Or manually configure in your LM Studio MCP settings:
+# 2. Install Bionic MCP Server plugin in LM Studio
+#    - Go to Settings → Plugins → Search "Bionic" → Install
+#    - Enable the plugin and restart
+
+# 3. Configure MCP server (LM Studio → Settings → MCP Servers)
 {
   "name": "bionic-node-webserver",
-  "command": "/path/to/bionic-mcp-server",
-  "configPath": ".claude/configs/bionic-mcp-config.json"
+  "command": "/path/to/bionic-mcp-server-binary",
+  "configPath": "/home/krisz/Development/node-webserver/.claude/configs/bionic-mcp-config.json"
 }
 
-# 3. Restart LM Studio MCP servers
+# 4. Restart LM Studio MCP servers
 ```
 
 **See `.claude/configs/README.md` for detailed setup steps.**
 
-### Skills Documentation (continued below)
+### Model Override Strategy (How to Customize)
+
+If you want to use different models than the defaults in `bionic-mcp-config.json`:
+
+1. **Edit** `.claude/configs/bionic-mcp-config.json`
+2. **Find** your skill in `modelsPerSkill` section:
+   ```jsonc
+   "skill-name": {
+     "modelIdentifier": "qwen3.5-9b",  // Change this
+     "reasoning": "Explanation of why this model is chosen"
+   }
+   ```
+3. **Update** `modelIdentifier` to your desired LM Studio model name (case-sensitive)
+4. **Restart** LM Studio MCP servers
+
+**Available models in your LM Studio instance:** Run `/bionic list-models` or check LM Studio's model list UI.
 
 ---
 
-## Working with the Codebase
+## How to Use Skills with Both Claude and LM Studio
 
-### Available Skills
+### Scenario 1: Using Claude Code CLI (Native Models)
 
-| Skill | Trigger Phrase | Model | Purpose |
-|-------|---------------|-------|---------|
-| [`check-ci`](#1-check-ci) | "ci failed", "check ci", "/check-ci" | Sonnet | Diagnose CI failures and report root causes |
-| [`close-merged-branches`](#2-close-merged-branches) | "delete merged branches", "prune branches" | Haiku | Find local branches that can be safely deleted after PR merge |
-| [`open-pr`](#3-open-pr) | "open pr", "create pr", "/open-pr" | Sonnet | Create PR with filled template, package publishing info |
-| [`task-gaps`](#4-task-gaps) | "task gaps", "/task-gaps" | Opus | Review GitHub issues for ambiguities/gaps before implementation |
-| [`verify-change`](#5-verify-change) | "verify", "verify change", "/verify-change" | Sonnet | Run required checks (lint, build, test, integration) |
-| [`verify-task`](#6-verify-task) | "verify task", "/verify-task" | Opus | Gap analysis comparing branch against GitHub issue requirements |
+When you run Claude Code CLI, skills use the models defined in each `SKILL.md` file:
 
-### 1. check-ci
-
-**Purpose**: Diagnose CI failures for the current branch or a specific run link.
-
-**Workflow**:
-1. Find the failing run (from URL, `gh pr checks`, or `gh run list`)
-2. Get failed jobs: `gh run view <run> --json jobs -q '.jobs[]|select(.conclusion=="failure")...'`
-3. Read failure logs: `gh run view <run> --job <id> --log-failed | tail -150`
-4. Classify and compare with same job on `master`:
-   - **lint/build/fallow**: reproduce locally (`pnpm lint`, `pnpm quality`)
-   - **test**: check if flaky (passes only on retry via `jest-retry.js`)
-   - **load test**: identify scenario, threshold, OS; Windows/macOS are informational and noisy
-   - **workflow**: validate with `zizmor .github`
-
-**Report Structure**:
-- Failing job name/step
-- Error line number
-- Whether cause is the change or runner noise
-- Suggested fix
-- What could not be reproduced (e.g., no k6/Docker locally)
-
-### 2. close-merged-branches
-
-**Purpose**: Find local branches whose PRs are merged and can be safely deleted.
-
-**Script Location**: `tools/src/scripts/close-merged-branches.js`
-
-**Usage**:
 ```bash
-# Check which are merged (without deletion)
-GH_TOKEN="$(gh auth token)" \
-GITHUB_REPOSITORY="$(gh repo view --json nameWithOwner -q .nameWithOwner)" \
-node tools/dist/scripts/close-merged-branches.js
+# Example workflow using Claude's native models
+cd /home/krisz/Development/node-webserver
 
-# Delete merged branches only if you want to delete them
-GH_TOKEN="..." GITHUB_REPOSITORY="..." node tools/dist/scripts/close-merged-branches.js --delete
+# This uses Sonnet 3.5 as defined in SKILL.md for check-ci
+echo "ci failed" | claude-code --prompt "Check why CI is failing"
+
+# This uses Haiku (defined in close-merged-branches/SKILL.md)
+echo "delete merged branches" | claude-code --prompt "Find and delete merged local branches"
+
+# This uses Opus for complex reasoning tasks
+echo "task gaps #123" | claude-code --prompt "Review issue #123 for ambiguities before I start work"
 ```
 
-**Notes**:
-- Requires Node 24 and pnpm in PATH (prefix with export path if needed)
-- Leave `--delete` out when only asking which branches are merged
-- Script decides what is "merged" - don't work it out yourself
-- If script fails, show error and delete nothing
+**No additional configuration needed.** Skills automatically use the models specified in `SKILL.md` files.
 
-### 3. open-pr
+### Scenario 2: Using LM Studio + Bionic MCP (Local Models)
 
-**Purpose**: Create a properly formatted pull request for the current branch.
+When you have Bionic MCP Server configured with `bionic-mcp-config.json`, skills route to your local models:
 
-**Prerequisites**:
-- ✅ Branch must be off `master` (not pushing to master)
-- ✅ One change per PR only
-- ✅ Stack on another branch if applicable (use as `--base`)
+```bash
+# Same commands, but different models now!
+cd /home/krisz/Development/node-webserver
 
-**Required Checks Before Opening**:
-1. `pnpm lint`
-2. `pnpm build`
-3. `pnpm quality` (unit tests + coverage + fallow audit)
-4. `pnpm test:integration`
-5. Load test if request path changed (`packages/node-webserver/src/**`, `node-worker/**`)
-6. Workflow changes also need `zizmor .github`
+# This uses Qwen3.5 9B (from bionic-mcp-config.json) instead of Sonnet
+echo "ci failed" | claude-code --prompt "Check why CI is failing"
+# OR via LM Studio chat: type "check ci" in the LM Studio chat interface
 
-**PR Template Sections** (from `.github/pull_request_template.md`):
-- **What and why**: Changes + reason, link issue (`Closes #N`) or stacked PR
-- **Changes**: One line per file changed
-- **Behaviour changes**: Config/API/defaults users notice; delete if none
-- **Release**: Which packages publish (see table below), breaking? Delete for tools/docs/.github/
-- **Verification**: What tried by hand (**do not list CI checks**)
-- **Not verified**: What CI doesn't cover and wasn't tried locally, or "nothing"
-- **Not in this pull request**: Follow-ups with issue numbers
+# This uses Qwen3.5 9B (from bionic-mcp-config.json) instead of Haiku  
+echo "delete merged branches" | claude-code --prompt "Find and delete merged local branches"
 
-**Package Publishing Matrix**:
-| Changed | Publishes |
-|---------|-----------|
-| `node-worker` | node-worker, node-worker-express, node-lambda-invoke, node-webserver, node-webserver-cli |
-| `node-worker-express`, `node-lambda-invoke` | itself, node-webserver, node-webserver-cli |
-| `node-webserver` | itself, node-webserver-cli |
-| `node-webserver-cli` | itself |
-| `pnpm-lock.yaml` | Packages whose dependencies changed + their dependents |
+# This uses Gemma4 26B (from bionic-mcp-config.json) instead of Opus
+echo "task gaps #123" | claude-code --prompt "Review issue #123 for ambiguities before I start work"
+```
 
-**Opening Steps**:
-1. Title = squash commit (imperative, no prefix/number): "Add ...", "Cancel a request that ..."
-2. Run missing checks with `verify-change` skill
-3. If request path changed: run load test comparison with base
-   ```bash
-   git worktree add ../base master && \
-     (cd ../base && pnpm install --frozen-lockfile && pnpm build)
-   SERVER_PREFIX='taskset -c 0-2' K6_PREFIX='taskset -c 3' \
-   node tools/dist/scripts/compare-with-base.js ../base . 3 15s 10s
-   ```
-4. `git push -u origin HEAD` (never to master)
-5. Create PR with `gh pr create --base <base> --title ... --body-file <file>`
+**Configuration required:** Bionic MCP Server installed with `bionic-mcp-config.json` loaded.
 
-### 4. task-gaps
+### Scenario 3: Hybrid Mode (Choose per Session)
 
-**Purpose**: Review GitHub issues for ambiguities, inconsistencies, and gaps before implementation starts.
+You can use **either Claude's native models OR LM Studio local models** depending on which MCP server is active in your session:
 
-**Model**: Opus (high reasoning capability needed)
+| Active MCP | Skills Use | Cost | Speed |
+|------------|-----------|------|-------|
+| GitHub + Claude native | Native Claude models | Paid | Fast (cloud) |
+| Bionic MCP with config.json | Local LM Studio models | Free | Slower (local inference) |
+| Both configured | Depends on which is called first | Varies | Varies |
 
-**Workflow**:
-1. **Find Issue**: From argument, PR closing refs (`gh pr view --json closingIssuesReferences`), branch name pattern (`issue-80-...`)
-2. **Check against code**: Read touched files (READMEs, types/, constants/, tests)
-3. **Analyze for**:
-   - **Ambiguities**: Technical points open to multiple implementations
-   - **Inconsistencies**: Requirements that cannot both hold; named file/option that doesn't exist
-   - **Gaps**: Acceptance criteria testable with load tests; failure/refusal paths; per-request cost
-
-**Report Headings**:
-- Issue (#N title, state, labels)
-- Ambiguities (where, quote, readings, question to ask)
-- Inconsistencies (A, B, conflict, likely resolution)
-- Gaps (missing, why it matters, action)
-- Summary (ready or not, 2-3 things to settle first, confidence)
-
-### 5. verify-change
-
-**Purpose**: Run all required checks before a change counts as done; feeds Verification/Not verified sections of PR.
-
-**Check Order** (fix failures before proceeding):
-1. `pnpm lint` - ESLint check
-2. `pnpm build` - TypeScript compilation
-3. `pnpm quality` - Unit tests with coverage + fallow audit
-4. `pnpm test:integration` - Server types integration test
-
-**Conditional Checks**:
-- **Load test** (`pnpm load-test`): Required if request path changed; say "Not run" here if no k6/Docker (CI runs it)
-- **Workflow changes**: Also run `zizmor .github`
-
-**Failure Handling**:
-- Find root cause, never add `continue-on-error` or use `--no-verify`
-- Flaky tests that pass only on retry: check retry log, fix test
-- Lint failures: fix with `pnpm exec eslint --fix <paths>`, read `git diff` hunks
-
-**Report Format**:
-- **Ran and passed**: Commands as run
-- **Ran and failed**: Command + failure message
-- **Not run**: Command + reason (e.g., no k6/Docker)
-- **Task** (`verify-task`): Requirements status - Partial/Missing, or "all covered"
-
-### 6. verify-task
-
-**Purpose**: Gap analysis comparing current branch against GitHub issue it closes.
-
-**Model**: Opus (deep reasoning for requirement comparison)
-
-**Workflow**:
-1. **Collect Issues**: From argument, PR refs, commit message (`git log origin/master..HEAD`), branch name pattern
-2. **Fetch Details**: `gh issue view <N> --json number,title,body,state,labels,comments,url`
-3. **Review Change**: `git diff $(merge-base HEAD origin/master)...HEAD`, check tests and code
-4. **Judge Per Requirement**: ✅ Done / ⚠️ Partial / ❌ Missing
-
-**Repository Rule Checks** (one line each in report):
-- Test next to code (`name.test.ts`) that fails without change; no fixed sleeps; no passing-only-on-retry
-- Request path changed: k6 scenario in `tools/src/k6` or stated reason; nothing extra per request in front process
-- Changed option/default/header/message type updated in READMEs and doc comments
-- Kebab-case files, one function per file in `utils/`/domain folders, types in `types/`, constants in `constants/`
-- No `any`/casts, flat conditions, no dead comments; new workspace:* dependency in `.fallowrc.jsonc` boundaries
-- No editing of package `version`/`gitHead`; no unrelated packages/** edits (publishing)
-- `.github/`: actions pinned to SHA with version comment, minimal permissions, persist-credentials: false
-- PR body follows template, has Closes #N link; tick only what ran
-
-**Report Headings**:
-- Issue (#N title, state, others)
-- Requirements (✅/⚠️/❌ per requirement)
-- Tests (✅/⚠️/❌/N/A with reason)
-- Repository checks (one line each - pass/fail)
-- What needs to be done (file, function, test, scenario per ⚠️/❌)
-- Summary (completeness, confidence, what couldn't be checked)
+**Tip:** In LM Studio, you can have multiple MCP servers. The system uses the first matching server when a skill is called.
 
 ---
 
@@ -596,115 +510,6 @@ git worktree add ../base master && \
 **Successful Pattern**: Domain folders with barrel exports
 
 ```typescript
-// utils/hasher.ts  // One function per file
-export const hashData = (...data) => /* ... */
-
-// domain/tls/ (barrel index.ts)
-// Re-exports all files for clean imports:
-export * from './certificates';
-export * from './keyPair';
-```
-
-**Import Convention**:
-```typescript
-// ✅ Good: Import through barrel
-import { validateCert } from '../tls'  // index.ts exports everything
-
-// ❌ Bad: Direct file import (eslint no-restricted-imports)
-import { validateCert } from './certificates/validate-cert'
-```
-
-### 5. Documentation Updates
-
-**Golden Rule**: Never change an option/default/header without updating docs in the same commit
-
-**What to update**:
-- Package `README.md`
-- Root `README.md`, `tools/README.md`
-- Doc comments on types and functions
-- This guide (`docs/guides/agents.md`)
-- PR description (if behavior changed)
-
-### 6. PR Description Template Usage
-
-**Common Mistake**: Listing CI checks in "Verification" section
-
-**Correct Pattern**:
-```markdown
-## Verification
-
-Tried by hand:
-```bash
-pnpm exec jest packages/node-webserver/src/middlewares/ --testNamePattern="compression"
-# Output shows test passes with expected behavior
-```
-
-**Not verified:**
-- Load test for compression changes (requires k6/Docker)
-- Access logs output format change (needs manual inspection)
-```
-
-### 7. Package Dependency Management
-
-**Before adding new workspace:* dependency**:
-
-1. Check `FALLOW_BOUNDARIES` in `.fallowrc.jsonc` - add to boundaries if needed
-2. Document the change reason in commit message
-3. Verify no circular imports introduced (fallow audit)
-4. Update complexity metrics if function limits changed
-
-### 8. Workflow Security Hardening
-
-**Always verify before workflow changes**:
-- Actions pinned to SHA with version comment: `uses: owner/action@<sha> # v1.2.3`
-- Permissions minimized: `permissions: contents: read` at job level
-- No untrusted interpolation in `run:` lines
-- `persist-credentials: false` on every checkout
-
-**Run**: `zizmor .github` before committing workflow changes
-
-### 9. File Naming Convention
-
-```typescript
-// ✅ Good patterns:
-utils/hasher.ts            // Single function named after itself
-domain/tls/index.ts        // Barrel file exports all domain modules
-middlewares/compression.ts // One middleware per file
-types/hostname.ts          // Type definitions
-constants/timeouts.ts      // Related constants together
-scripts/server-start.ts    // Scripts read args and call utils
-
-// ❌ Bad patterns:
-utils/hashing-helpers.ts   // Multiple functions in one file (unless small)
-domain/tls/certificates.ts # Direct import instead of barrel
-```
-
-### 10. Test Writing Standards
-
-**Requirements**:
-- ✅ One test file per unit (`name.test.ts`)
-- ✅ Tests fail without the change they cover
-- ✅ Both success AND refusal path tested
-- ✅ No fixed sleeps (wait for events)
-- ✅ No passing only on retry (check `jest-retry.js` logs)
-
-**Example**:
-```typescript
-describe('worker pool', () => {
-  test('accepts request when worker available', async () => {
-    // Success path: immediate acceptance
-  });
-
-  test('returns 503 when limit reached', async () => {
-    // Refusal path: timeout with Retry-After header
-  });
-});
-```
-
-### 11. Error Handling Patterns
-
-**Node Native APIs**:
-```typescript
 // ✅ Preferred over packages:
 const response = await fetch(url);
 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -722,7 +527,7 @@ try {
 - Big responses (>8 MiB) skip server, hand socket directly to worker
 - Stalled uploads timeout after `limitResponseTimeout` (60s default)
 
-### 12. Front Process Optimization Rules
+### 5. Front Process Optimization Rules
 
 **Golden Rule**: Nothing per request that can be done behind the front process
 
@@ -739,7 +544,7 @@ node tools/dist/scripts/compare-with-base.js ../base . 3 15s 10s
 - Latency increase
 - Front process restart frequency
 
-### 13. Configuration Changes Handling
+### 6. Configuration Changes Handling
 
 **Watched Files**:
 - `configuration.js` / `configuration.json`
@@ -769,16 +574,16 @@ node tools/dist/scripts/compare-with-base.js ../base . 3 15s 10s
 .claude/hooks/eslint-fix.sh       # Runs eslint --fix on .ts files
 ```
 
-### Skill Triggers
+### Skill Triggers with Model Information
 
-| Goal | Command | Model |
-|------|---------|-------|
-| Fix CI failure | `check ci` | Sonnet |
-| Delete merged branches | `delete merged branches` | Haiku |
-| Create PR | `open pr` | Sonnet |
-| Review issue before work | `task gaps #N` | Opus |
-| Run checks before done | `verify change` | Sonnet |
-| Check requirement completeness | `verify task` | Opus |
+| Goal | Command | Claude Model | LM Studio Local Model |
+|------|---------|--------------|----------------------|
+| Fix CI failure | `check ci` | Sonnet 3.5 (SKILL.md) | Qwen3.5 9B (bionic-mcp-config.json) |
+| Delete merged branches | `delete merged branches` | Haiku (SKILL.md) | Qwen3.5 9B (bionic-mcp-config.json) |
+| Create PR | `open pr` | Sonnet 3.5 (SKILL.md) | Gemma4 26B (bionic-mcp-config.json) |
+| Review issue before work | `task gaps #N` | Opus (SKILL.md) | Gemma4 26B (bionic-mcp-config.json) |
+| Run checks before done | `verify change` | Sonnet 3.5 (SKILL.md) | Qwen3.5 9B (bionic-mcp-config.json) |
+| Check requirement completeness | `verify task` | Opus (SKILL.md) | Gemma4 26B (bionic-mcp-config.json) |
 
 ### Common Git Patterns
 
@@ -884,5 +689,6 @@ node tools/dist/scripts/compare-with-base.js ../base . 3 15s 10s
 
 ---
 
-**Last Updated**: 2026-12-01  
+**Last Updated**: 2026-12-02  
 **Maintained by**: Project maintainers via CI hooks and verification skills  
+<EOF>
