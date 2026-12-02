@@ -13,6 +13,15 @@ const processExists = (pid: number) => {
   }
 };
 
+/** a folder that cannot be removed yet (windows holds it while the killed server's processes end) is left for the next sweep, it must not stop the server from starting */
+const removeFolder = (path: string) => {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    // retried by the next server that starts
+  }
+};
+
 /** removes the folders of lambdas that a server left behind when it was killed, never the ones of a server that is still running */
 const sweepLambdaFolders = (folder = tmpdir()) => {
   const pattern = new RegExp(`^${LAMBDA_FOLDER_PREFIX}(\\d+)-`);
@@ -20,7 +29,7 @@ const sweepLambdaFolders = (folder = tmpdir()) => {
   readdirSync(folder)
     .map((name) => ({ name, pid: Number(pattern.exec(name)?.[1]) }))
     .filter(({ pid }) => pid > 0 && pid !== process.pid && !processExists(pid))
-    .forEach(({ name }) => rmSync(join(folder, name), { recursive: true, force: true }));
+    .forEach(({ name }) => removeFolder(join(folder, name)));
 };
 
 export default sweepLambdaFolders;
