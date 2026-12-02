@@ -1,8 +1,10 @@
-import { existsSync } from 'fs';
+import { existsSync, rmSync } from 'fs';
 import { mkdir, mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sweepLambdaFolders from './sweep-lambda-folders';
+
+jest.mock('fs', () => ({ ...jest.requireActual<typeof import('fs')>('fs'), rmSync: jest.fn(jest.requireActual<typeof import('fs')>('fs').rmSync) }));
 
 /** a process id that no process has: the highest one linux allows is 4194304 */
 const deadPid = 2 ** 22 + 1000;
@@ -28,5 +30,20 @@ describe('sweepLambdaFolders', () => {
     sweepLambdaFolders(folder);
 
     expect([left, running, parent, other].map((path) => existsSync(path))).toEqual([false, true, true, true]);
+  });
+
+  it('skips a folder that cannot be removed yet and still removes the others', async () => {
+    const locked = join(folder, `node-lambda-${deadPid}-locked`);
+    const left = join(folder, `node-lambda-${deadPid}-left`);
+    await Promise.all([locked, left].map((path) => mkdir(join(path, 'tmp'), { recursive: true })));
+    const actualRmSync = jest.requireActual<typeof import('fs')>('fs').rmSync;
+    jest.mocked(rmSync).mockImplementation((path, options) => {
+      if (String(path) === locked) throw Object.assign(new Error('EPERM, Permission denied'), { code: 'EPERM' });
+      return actualRmSync(path, options);
+    });
+
+    expect(() => sweepLambdaFolders(folder)).not.toThrow();
+
+    expect([locked, left].map((path) => existsSync(path))).toEqual([true, false]);
   });
 });
