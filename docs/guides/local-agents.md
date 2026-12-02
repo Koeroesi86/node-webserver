@@ -21,7 +21,10 @@ A client such as Bionic or LM Studio takes MCP servers (Bionic: Custom MCP, conn
 
 | Field | Value |
 |---|---|
-| Command | `npx -y @modelcontextprotocol/server-filesystem /home/krisz/Development/node-webserver` (adjust the path) |
+| Command | the absolute path of [`.claude/configs/mcp-filesystem.sh`](https://github.com/Koeroesi86/node-webserver/blob/master/.claude/configs/mcp-filesystem.sh) in your checkout |
+| Arguments | none |
+
+The script puts the newest Node 24 of nvm on the `PATH` and starts `@modelcontextprotocol/server-filesystem` for the repository it sits in. A plain `npx` as the command fails with `spawn npx ENOENT`: a desktop client does not get the `PATH` of your shell profile.
 
 This server only reads and writes files. `pnpm`, `git` and `gh` need a shell server, which gives the model the run of the machine: add one only when you accept that. Then tell the model to read `AGENTS.md` and the `SKILL.md` of the skill.
 
