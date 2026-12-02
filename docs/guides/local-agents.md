@@ -1,23 +1,29 @@
-# Local agents (LM Studio)
+# Local agents (LM Studio, Bionic)
 
-The skills in `.claude/skills/` run with Claude's models in Claude Code and with local models in LM Studio through the Bionic MCP server. The skills are the same; only the model differs.
+The skills in `.claude/skills/` are plain markdown, so a local model can follow them too: Claude Code runs them with the model named in `SKILL.md`, a local client needs the file put in front of the model. Nothing in the repository configures a local client; the model is chosen in its interface.
 
-## Which model runs a skill
+## Which model for a skill
 
-| Skill | Claude Code (`model:` in `SKILL.md`) | LM Studio (`bionic-mcp-config.json`) |
+A suggestion, not a setting. The small model fits the skills that run a command and report the result, the large one those that judge.
+
+| Skill | Claude Code (`model:` in `SKILL.md`) | Local suggestion |
 |---|---|---|
-| `check-ci` | sonnet | qwen3.5-9b |
-| `close-merged-branches` | haiku | qwen3.5-9b |
-| `verify-change` | sonnet | qwen3.5-9b |
-| `open-pr` | sonnet | gemma-4-26b |
-| `task-gaps` | opus | gemma-4-26b |
-| `verify-task` | opus | gemma-4-26b |
+| `check-ci` | sonnet | small (qwen3.5-9b) |
+| `close-merged-branches` | haiku | small (qwen3.5-9b) |
+| `verify-change` | sonnet | small (qwen3.5-9b) |
+| `open-pr` | sonnet | large (gemma-4-26b) |
+| `task-gaps` | opus | large (gemma-4-26b) |
+| `verify-task` | opus | large (gemma-4-26b) |
 
-The small model gets the skills that run a command or a script and report the result. The large one gets those that judge: gaps in an issue, a branch against its requirements, which packages a change publishes. Change a model in `modelsPerSkill` of [`bionic-mcp-config.json`](https://github.com/Koeroesi86/node-webserver/blob/master/.claude/configs/bionic-mcp-config.json) (the identifier is the name LM Studio shows, case-sensitive) and restart the MCP server.
+## Give the model the repository
 
-## Setup
+A client such as Bionic or LM Studio takes MCP servers (Bionic: Custom MCP, connection "On this computer"). Without one the model cannot read files:
 
-The install steps, the config location and the model rationale are in [`.claude/configs/README.md`](https://github.com/Koeroesi86/node-webserver/blob/master/.claude/configs/README.md) and [`BIONIC_SETUP_GUIDE.md`](https://github.com/Koeroesi86/node-webserver/blob/master/.claude/configs/BIONIC_SETUP_GUIDE.md); they are not repeated here.
+| Field | Value |
+|---|---|
+| Command | `npx -y @modelcontextprotocol/server-filesystem /home/krisz/Development/node-webserver` (adjust the path) |
+
+This server only reads and writes files. `pnpm`, `git` and `gh` need a shell server, which gives the model the run of the machine: add one only when you accept that. Then tell the model to read `AGENTS.md` and the `SKILL.md` of the skill.
 
 ## Power limit
 
@@ -29,4 +35,4 @@ Local inference runs the GPU at full power. `GPU_POWER_LIMIT` in `.env` (whole w
 | `gpu-power.sh off` | restores the saved limit |
 | `gpu-power.sh status` | current limit, configured value, saved original |
 
-Nothing starts LM Studio from the repository, so nothing calls the script for you: run `on` before and `off` after a session (`AGENTS.md` tells local agents the same). The limit resets on reboot.
+Nothing starts the local client from the repository, so nothing calls the script for you: run `on` before and `off` after a session (`AGENTS.md` tells local agents the same). The limit resets on reboot.
