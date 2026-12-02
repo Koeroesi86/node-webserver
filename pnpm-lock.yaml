@@ -366,6 +366,9 @@ importers:
 
   tools:
     devDependencies:
+      '@koeroesi86/node-worker':
+        specifier: workspace:*
+        version: link:../packages/node-worker
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0

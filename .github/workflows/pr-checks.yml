@@ -96,7 +96,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build the tools
         timeout-minutes: 5
-        run: pnpm --filter @koeroesi86/tools build
+        run: pnpm --filter "@koeroesi86/tools..." build
       # the description is untrusted: it only goes through a file, never into a command
       - name: Check the description
         timeout-minutes: 5
@@ -128,7 +128,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build the tools
         timeout-minutes: 5
-        run: pnpm --filter @koeroesi86/tools build
+        run: pnpm --filter "@koeroesi86/tools..." build
       - name: Check the added files
         timeout-minutes: 5
         run: node tools/dist/scripts/check-layout.js origin/master

@@ -22,10 +22,10 @@ jobs:
           node-version: '24'
       - name: Setup
         timeout-minutes: 5
-        run: pnpm install --frozen-lockfile --ignore-scripts --filter @koeroesi86/tools
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter "@koeroesi86/tools..."
       - name: Build the tools
         timeout-minutes: 5
-        run: pnpm --filter @koeroesi86/tools build
+        run: pnpm --filter "@koeroesi86/tools..." build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tools-dist
