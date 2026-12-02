@@ -1,6 +1,8 @@
 # Local agents (LM Studio, Bionic)
 
-The skills in `.claude/skills/` are plain markdown, so a local model can follow them too: Claude Code runs them with the model named in `SKILL.md`, a local client needs the file put in front of the model. Nothing in the repository configures a local client; the model is chosen in its interface.
+The skills in `.claude/skills/` are plain markdown, so a local model can follow them too: Claude Code runs them with the model named in `SKILL.md`. Bionic looks for skills in `.agents/skills/`, which is a symlink to `.claude/skills/` (one copy, no drift); a client without skill support needs the file put in front of the model. The model is chosen in the client's interface.
+
+A skill that runs `pnpm`, `git` or `gh` needs a tool that runs commands, see below; the extra keys of the Claude Code frontmatter (`model`, `allowed-tools`) mean nothing to Bionic.
 
 ## Which model for a skill
 
