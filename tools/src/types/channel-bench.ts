@@ -19,9 +19,3 @@ export interface ChannelBenchResult {
   /** microseconds from sending a message to its echo, on average */
   latencyMicroseconds: number;
 }
-
-/** the createChannel of the pool of node-worker, as far as the benchmark uses it */
-export type CreateChannel = (
-  socket: import('node:stream').Duplex,
-  onMessage: (message: { type: string; requestId: string }) => void
-) => { send: (message: { type: string; requestId: string; event?: Record<string, unknown> }) => boolean };
