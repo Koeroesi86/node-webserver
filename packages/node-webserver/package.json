@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/pidusage": "^2.0.5",
     "etag": "^2.0.0",
     "jest": "^30.5.2",
