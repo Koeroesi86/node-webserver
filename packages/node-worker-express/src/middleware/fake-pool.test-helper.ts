@@ -6,6 +6,7 @@ export const createFakePoolModule = () => {
     warm = jest.fn();
     dispose = jest.fn(async () => {});
     keepWarm = jest.fn();
+    flushOutput = jest.fn();
     getStats = () => ({ workers: 2, active: 1, waiting: 0, paths: {} });
 
     constructor(readonly params: { onStdout?: () => void; onStderr?: () => void; maxQueue?: number; acquireTimeout?: number }) {

@@ -525,6 +525,14 @@ describe('workerMiddleware', () => {
     });
   });
 
+  it('has the pool hand over the unfinished lines of its workers when asked to', () => {
+    const middleware = workerMiddleware({ root: t.root });
+
+    middleware.flushOutput();
+
+    expect(FakePool.last.flushOutput).toHaveBeenCalledTimes(1);
+  });
+
   it('stops its workers and leaves the metrics when it is closed', async () => {
     const middleware = workerMiddleware({ root: t.root, name: 'closed.localhost' });
     const pool = FakePool.last;

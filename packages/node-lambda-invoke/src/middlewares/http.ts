@@ -9,11 +9,13 @@ import type { HttpMiddlewareOptions } from '../types';
 
 /**
  * the middleware, `handle`, which answers a request with `pathParameters` for the event (for a caller that routes requests to several middlewares and knows more about the path than the lambda),
- * and `close`, which stops its lambdas once they answered, for a server that is not used any more
+ * `close`, which stops its lambdas once they answered, for a server that is not used any more,
+ * and `flushOutput`, which logs the lines that the lambdas wrote without a line break after it, for a process that ends before their output does
  */
 export type HttpMiddleware = ((request: IncomingMessage, response: ServerResponse, next?: () => void) => void) & {
   handle: (request: IncomingMessage, response: ServerResponse, pathParameters?: Record<string, string>) => void;
   close: () => void;
+  flushOutput: () => void;
 };
 
 /** a path limit that is never reached, for a middleware without a limit: the pool keeps a single worker for a limit of 0 */
@@ -84,6 +86,7 @@ function createHttpMiddleware(options: HttpMiddlewareOptions): HttpMiddleware {
 
   return Object.assign((request: IncomingMessage, response: ServerResponse) => handle(request, response), {
     handle,
+    flushOutput: pool.flushOutput,
     close: () => {
       // the lambdas stop once they answered, the timer that ends them for good does not keep the process alive
       pool.dispose(DEFAULT_TIMEOUT).then(() => stats.remove(statsSource));
