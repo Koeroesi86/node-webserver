@@ -1,5 +1,6 @@
 import { once } from 'events';
 import http from 'http';
+import http2 from 'http2';
 import net from 'net';
 import createGracefulStop from './create-graceful-stop';
 
@@ -107,5 +108,43 @@ describe('createGracefulStop', () => {
     const [timeLeft] = stopBehind.mock.calls[0] as unknown as [number];
     expect(timeLeft).toBeLessThanOrEqual(50);
     expect(timeLeft).toBeGreaterThanOrEqual(0);
+  });
+  it('closes an HTTP/2 session once its streams are done, instead of waiting for the client', async () => {
+    const secured = http2.createServer((request, response) => response.end('ok'));
+    secured.listen(0, '127.0.0.1');
+    await once(secured, 'listening');
+    const stop = createGracefulStop([secured], async () => {});
+    const session = http2.connect(`http://127.0.0.1:${(secured.address() as net.AddressInfo).port}`);
+    await once(session, 'connect');
+    const closed = once(session, 'close');
+
+    await stop(60000);
+    await closed;
+
+    expect(session.closed).toBe(true);
+    secured.close();
+  });
+
+  it('destroys an HTTP/2 session that is still busy after the timeout', async () => {
+    const hold: http2.Http2ServerResponse[] = [];
+    const secured = http2.createServer((request, response) => {
+      hold.push(response);
+    });
+    secured.listen(0, '127.0.0.1');
+    await once(secured, 'listening');
+    const stop = createGracefulStop([secured], async () => {});
+    const session = http2.connect(`http://127.0.0.1:${(secured.address() as net.AddressInfo).port}`);
+    session.on('error', () => undefined);
+    await once(session, 'connect');
+    session.request({ ':path': '/hold' }).on('error', () => undefined);
+    await new Promise((resolve) => secured.once('request', resolve));
+
+    const closed = once(session, 'close');
+
+    await stop(100);
+    await closed;
+
+    expect(session.destroyed).toBe(true);
+    secured.close();
   });
 });

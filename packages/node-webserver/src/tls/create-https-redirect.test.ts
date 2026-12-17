@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import net from 'net';
 import createHttpsRedirect from './create-https-redirect';
 import type { ServerConfig } from '../types';
 
@@ -54,5 +55,21 @@ describe('createHttpsRedirect', () => {
 
   it('does not let a path that starts with slashes leave the host', async () => {
     expect((await request(true, 443, '//evil.example/x')).headers.location).toBe('https://secure.localhost//evil.example/x');
+  });
+
+  it('passes a request without a host on, as there is no name to redirect to', async () => {
+    const server = http.createServer(express().use(createHttpsRedirect(true, 443)));
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const client = net.connect((server.address() as net.AddressInfo).port);
+    let received = '';
+    client.on('data', (data: Buffer) => (received += data.toString('utf8')));
+
+    // HTTP/1.0 may come without a Host header
+    client.write('GET / HTTP/1.0\r\n\r\n');
+    await new Promise((resolve) => client.once('close', resolve));
+
+    expect(received).toMatch(/^HTTP\/1.1 404/);
+    expect(received.toLowerCase()).not.toContain('location:');
   });
 });
