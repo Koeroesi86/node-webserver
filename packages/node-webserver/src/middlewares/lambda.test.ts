@@ -263,6 +263,15 @@ describe('lambdaMiddleware', () => {
       expect(created.map(({ options }) => options.label)).toEqual(['lambda.localhost']);
     });
 
+    it('has every lambda of the routes and the fallback log its unfinished lines when asked to', () => {
+      const handler = lambdaMiddleware(instance({ lambda: rest, routes: [{ path: '/orders', lambda: orders }] }), createMockLogger());
+
+      handler.flushOutput();
+
+      expect(created).toHaveLength(2);
+      created.forEach(({ middleware }) => expect(middleware.flushOutput).toHaveBeenCalledTimes(1));
+    });
+
     it('stops the lambdas of every route when it is closed', () => {
       const handler = lambdaMiddleware(instance({ lambda: rest, routes: [{ path: '/orders', lambda: orders }] }), createMockLogger());
 
