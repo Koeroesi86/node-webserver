@@ -215,6 +215,32 @@ describe('lambdaMiddleware', () => {
       expect(middlewareOf(rest, 'main').handle).toHaveBeenCalledWith(request, expect.anything());
     });
 
+    it('names the lambdas of a server with routes by file and handler after the host, the fallback included', () => {
+      lambdaMiddleware(
+        instance({
+          lambda: rest,
+          handler: 'main',
+          routes: [
+            { path: '/orders', lambda: orders, handler: 'list' },
+            { path: '/items', lambda: items },
+          ],
+        }),
+        createMockLogger()
+      );
+
+      expect(created.map(({ options }) => options.label).sort()).toEqual([
+        'lambda.localhost items.handler',
+        'lambda.localhost orders.list',
+        'lambda.localhost rest.main',
+      ]);
+    });
+
+    it('keeps the host alone as the name of the one lambda of a server without routes', () => {
+      lambdaMiddleware(instance({ lambda: rest, handler: 'main' }), createMockLogger());
+
+      expect(created.map(({ options }) => options.label)).toEqual(['lambda.localhost']);
+    });
+
     it('stops the lambdas of every route when it is closed', () => {
       const handler = lambdaMiddleware(instance({ lambda: rest, routes: [{ path: '/orders', lambda: orders }] }), createMockLogger());
 

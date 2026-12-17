@@ -1,3 +1,4 @@
+import { basename, extname } from 'path';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { httpMiddleware } from '@koeroesi86/node-lambda-invoke';
 import type { HttpMiddleware, LambdaStats } from '@koeroesi86/node-lambda-invoke';
@@ -26,14 +27,19 @@ interface CreateLambdaParams {
   handler: string | undefined;
   limit: number | undefined;
   stats?: LambdaStats;
+  /** a server with routes runs several lambdas under one host, so their lines say which one wrote them */
+  named?: boolean;
 }
 
-const createLambda = ({ logger, hostname, config, lambda, handler, limit, stats }: CreateLambdaParams) =>
+/** the file without its extension and the handler, as `orders.list`: short, and what the lambda is rather than where it is mounted */
+const nameOf = (lambda: string, handler: string) => `${basename(lambda.replace(/\\/g, '/'), extname(lambda))}.${handler}`;
+
+const createLambda = ({ logger, hostname, config, lambda, handler, limit, stats, named }: CreateLambdaParams) =>
   httpMiddleware({
     lambdaPath: lambda.replace(/\\/g, '/'),
     handlerKey: handler || 'handler',
     logger: logger.info,
-    label: hostname,
+    label: named ? `${hostname} ${nameOf(lambda, handler || 'handler')}` : hostname,
     // no lines are built for a level that is off
     logOutput: logger.isEnabled('info'),
     limit,
@@ -50,7 +56,9 @@ const createLambda = ({ logger, hostname, config, lambda, handler, limit, stats 
 type ServerLambdas = Pick<CreateLambdaParams, 'logger' | 'hostname' | 'config' | 'stats'>;
 
 const createFallbackLambda = (shared: ServerLambdas) =>
-  shared.config?.lambda ? createLambda({ ...shared, lambda: shared.config.lambda, handler: shared.config.handler, limit: shared.config.limit }) : undefined;
+  shared.config?.lambda
+    ? createLambda({ ...shared, lambda: shared.config.lambda, handler: shared.config.handler, limit: shared.config.limit, named: true })
+    : undefined;
 
 const dispatchRequest =
   (match: ReturnType<typeof createLambdaRouteTable>, fallback: HttpMiddleware | undefined): ((request: IncomingMessage, response: ServerResponse) => void) =>
@@ -78,7 +86,7 @@ const lambdaMiddleware = (instance: ServerConfig, logger: Logger, stats?: Lambda
   try {
     const match = createLambdaRouteTable(
       routes,
-      ({ lambda, handler, limit }) => createLambda({ ...shared, lambda, handler, limit: limit ?? config?.limit }),
+      ({ lambda, handler, limit }) => createLambda({ ...shared, lambda, handler, limit: limit ?? config?.limit, named: true }),
       started
     );
     const fallback = createFallbackLambda(shared);
