@@ -1,3 +1,4 @@
+import childProcess from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,5 +60,34 @@ describe('stopProcess', () => {
     await running.exited;
 
     await expect(stopProcess(running)).resolves.toBeUndefined();
+  });
+
+  describe('on Windows, as far as taskkill is concerned', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    const fake = (pid: number | undefined) => ({ process: { exitCode: null, signalCode: null, pid, kill: jest.fn() }, exited: Promise.resolve() });
+
+    beforeEach(() => Object.defineProperty(process, 'platform', { value: 'win32' }));
+    afterEach(() => {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+      jest.restoreAllMocks();
+    });
+
+    it('ends the process with all it started through taskkill, as kill() would leave them behind', async () => {
+      const taskkill = jest.spyOn(childProcess, 'spawnSync').mockReturnValue({} as never);
+      const running = fake(4321);
+
+      await stopProcess(running as never);
+
+      expect(taskkill).toHaveBeenCalledWith('taskkill', ['/pid', '4321', '/T', '/F'], { stdio: 'ignore' });
+      expect(running.process.kill).not.toHaveBeenCalled();
+    });
+
+    it('does not call taskkill for a process that has no pid', async () => {
+      const taskkill = jest.spyOn(childProcess, 'spawnSync').mockReturnValue({} as never);
+
+      await stopProcess(fake(undefined) as never);
+
+      expect(taskkill).not.toHaveBeenCalled();
+    });
   });
 });
