@@ -64,7 +64,7 @@ export interface ServerConfig {
   lambdaOptions?: LambdaOptions;
 }
 
-/** what a server gets while it runs, set by the setup steps: the virtual host (`url`), the certificates, the child process, the proxy and the lambdas */
+/** what a server gets while it runs, set by the setup steps: the virtual host (`url`), the certificates, the child process, and the proxy */
 export interface ServerRuntime {
   url?: string;
   secureContext?: SecureContext;
@@ -75,5 +75,4 @@ export interface ServerRuntime {
   appPid?: () => number | undefined;
   /** the connections to the target of a `child` server, closed when it stops */
   proxy?: { close: () => void };
-  lambdas?: Record<string, { pid: number }>;
 }
