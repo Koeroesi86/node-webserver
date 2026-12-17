@@ -105,7 +105,7 @@ const createServer = async (
   httpApp.use(createAcmeChallengeHandler(challenges));
 
   /** overall stats endpoint */
-  setupStatsHandler(reloader.getLoaded, httpApp, configuration, log, front && listFronts && { front: front.index + 1, list: listFronts });
+  const stopStats = setupStatsHandler(reloader.getLoaded, httpApp, configuration, log, front && listFronts && { front: front.index + 1, list: listFronts });
 
   httpApp.use(reloader.httpHandler);
   // the hosts are the same for HTTP/1 and HTTP/2, so a worker pool is not started twice
@@ -140,6 +140,7 @@ const createServer = async (
   void renewer?.start();
   httpServer.once('close', () => {
     renewer?.stop();
+    stopStats();
     unregisterMetrics();
     hooks.removeWorkerBudget();
   });
