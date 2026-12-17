@@ -99,7 +99,12 @@ describe('spawnWorker', () => {
     stderr.emit('data', Buffer.from('broken'));
     flushOutput();
     flushOutput();
+
+    // before the output ends, which would hand over the line that waits as well
+    expect([onStdoutLine.mock.calls, onStderrLine.mock.calls]).toEqual([[['one'], ['last words']], [['broken']]]);
+
     stdout.emit('end');
+    stderr.emit('end');
 
     expect([onStdoutLine.mock.calls, onStderrLine.mock.calls]).toEqual([[['one'], ['last words']], [['broken']]]);
   });
