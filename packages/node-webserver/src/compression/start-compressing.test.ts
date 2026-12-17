@@ -2,6 +2,7 @@ import { EventEmitter, once } from 'events';
 import { gunzipSync } from 'zlib';
 import type { Response } from 'express';
 import startCompressing from './start-compressing';
+import { compressionStreams } from './compression-streams';
 
 describe('startCompressing', () => {
   const setup = (write: (chunk: Buffer) => boolean = () => true) => {
@@ -63,5 +64,16 @@ describe('startCompressing', () => {
 
     expect(compressor.destroyed).toBe(true);
     expect(release).toHaveBeenCalled();
+  });
+
+  it('hands the length of the body to the stream of the encoding, which brotli uses as a hint', () => {
+    const create = jest.spyOn(compressionStreams, 'br');
+    const response = Object.assign(new EventEmitter(), { destroy: jest.fn() });
+    const output = { write: jest.fn(() => true), end: jest.fn() };
+
+    startCompressing(response as unknown as Response, output, 'br', { brotliQuality: 5 }, 1234, { getActive: () => 0, acquire: () => jest.fn() }).destroy();
+
+    expect(create).toHaveBeenCalledWith({ brotliQuality: 5 }, 1234);
+    create.mockRestore();
   });
 });
