@@ -108,4 +108,53 @@ describe('proxyRequest', () => {
     await closed;
     expect(targetSockets[0].destroyed).toBe(true);
   });
+
+  it('aborts the request to the target when the client goes away before the answer', async () => {
+    const targetSockets: net.Socket[] = [];
+    let received: () => void = () => undefined;
+    const requested = new Promise<void>((resolve) => (received = resolve));
+    // the target never answers, so only the client going away can end the request
+    const proxyPort = await startProxy(
+      net.createServer((socket) => {
+        targetSockets.push(socket);
+        socket.once('data', received);
+      })
+    );
+    const client = net.connect(proxyPort, '127.0.0.1');
+    client.write('GET /slow HTTP/1.1\r\nHost: app.localhost\r\n\r\n');
+    await requested;
+    const closed = new Promise((resolve) => targetSockets[0].once('close', resolve));
+
+    client.destroy();
+
+    await closed;
+    expect(targetSockets[0].destroyed).toBe(true);
+  });
+
+  it('takes the idle timeout off both sockets of an upgrade, as a websocket stays quiet for as long as it wants', async () => {
+    const setTimeout = jest.spyOn(net.Socket.prototype, 'setTimeout');
+    const target = net.createServer((socket) => {
+      socket.once('data', () => socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'));
+    });
+    const proxyPort = await startProxy(target);
+    const client = net.connect(proxyPort, '127.0.0.1');
+    await new Promise<void>((resolve) => {
+      client.on('data', () => resolve());
+      client.write('GET /socket HTTP/1.1\r\nHost: app.localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+    });
+    const targetPort = (target.address() as net.AddressInfo).port;
+    const clientPort = client.localPort;
+
+    // the sockets of the proxy: the one to the target, and the one of the client that the server handed over
+    const relieved = new Set(
+      setTimeout.mock.calls
+        .map(([milliseconds], index) => ({ milliseconds, socket: setTimeout.mock.contexts[index] }))
+        .filter(({ milliseconds, socket }) => milliseconds === 0 && [targetPort, clientPort].includes(socket.remotePort))
+        .map(({ socket }) => socket.remotePort)
+    );
+    setTimeout.mockRestore();
+    client.destroy();
+
+    expect(relieved).toEqual(new Set([targetPort, clientPort]));
+  });
 });
