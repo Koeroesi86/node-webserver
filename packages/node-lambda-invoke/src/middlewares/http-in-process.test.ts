@@ -1,6 +1,7 @@
 import { EventEmitter } from 'events';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { RequestBodyTooLargeError } from '../classes';
+import { DEFAULT_TIMEOUT } from '../constants';
 import { createWorkerRequestEvent } from '../event';
 import { answerFailure, answerOutcome, createLambdaPool, createLambdaStatsSource, invokeLambda, sweepLambdaFolders } from '../lambda';
 import type { LambdaStats, LambdaStatsSource } from '../types';
@@ -130,18 +131,44 @@ describe('httpMiddleware, in this process', () => {
       signal = abort;
       return lease;
     });
+    // the response closes as the answer ends, while the request is still being handled
+    jest.mocked(answerOutcome).mockImplementation(() => {
+      response.writableFinished = true;
+      response.emit('close');
+    });
     create().handle(request(), asResponse());
     await flush();
-    response.writableFinished = true;
-    response.emit('close');
 
     expect(signal?.aborted).toBe(false);
+  });
+
+  it('stops listening for the close of the response once the request is answered', async () => {
+    create().handle(request(), asResponse());
+    expect(response.listenerCount('close')).toBe(1);
+    await flush();
+
     expect(response.listenerCount('close')).toBe(0);
+  });
+
+  it('gives the lambda the time that is left of its timeout as the deadline of the request', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    create({ timeout: 5000 }).handle(request(), asResponse());
+    await flush();
+    now.mockRestore();
+
+    expect(createWorkerRequestEvent).toHaveBeenCalledWith(expect.objectContaining({ deadline: 6000 }));
+  });
+
+  it('calls the handler `handler` unless told otherwise', () => {
+    create();
+    create({ handlerKey: 'main' });
+
+    expect(jest.mocked(createLambdaPool).mock.calls.map(([{ handlerKey }]) => handlerKey)).toEqual(['handler', 'main']);
   });
 
   it('stops its lambdas once they answered when it is closed, and then leaves the stats', async () => {
     create().close();
-    expect(pool.dispose).toHaveBeenCalledWith(expect.any(Number));
+    expect(pool.dispose).toHaveBeenCalledWith(DEFAULT_TIMEOUT);
     expect(stats.remove).not.toHaveBeenCalled();
     await flush();
 
