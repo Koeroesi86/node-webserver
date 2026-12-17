@@ -1,7 +1,15 @@
 import { existsSync } from 'fs';
+import { rm } from 'fs/promises';
 import { basename } from 'path';
 import type { WorkerPoolParams } from '@koeroesi86/node-worker/pool';
 import createLambdaPool from './create-lambda-pool';
+
+// the real removal, unless a test makes it fail
+jest.mock('fs/promises', () => {
+  const actual = jest.requireActual('fs/promises');
+
+  return { ...actual, rm: jest.fn(actual.rm) };
+});
 
 jest.mock('@koeroesi86/node-worker/pool', () => {
   class FakePool {
@@ -109,6 +117,18 @@ describe('createLambdaPool', () => {
       } finally {
         prepared.onClose?.();
       }
+    });
+
+    it('logs the failure to remove the folder, named like the lines about the lambda', async () => {
+      const failure = new Error('EBUSY');
+      const remove = jest.mocked(rm).mockRejectedValueOnce(failure);
+      const { params, logger } = create({ label: 'api.localhost orders.list' });
+
+      params.prepareWorker({ workerPath: '/lambdas/api.js', id: 'id' }).onClose?.();
+      // the handler of the pool is attached first, so it has run when this one does
+      await remove.mock.results[0].value.catch(() => undefined);
+
+      expect(logger).toHaveBeenCalledWith('[api.localhost orders.list]', failure);
     });
 
     it('removes the folder when it ended', async () => {
