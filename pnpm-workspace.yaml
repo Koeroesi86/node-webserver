@@ -4,6 +4,7 @@ packages:
 overrides:
   vite: ^6.4.5
   esbuild: ^0.25.0
+  semver@6: 6.3.2
 allowBuilds:
   esbuild: false
   '@parcel/watcher': false
