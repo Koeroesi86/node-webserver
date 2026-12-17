@@ -26,14 +26,17 @@ interface SpawnParams {
   onStderrLine?: (line: string) => void;
 }
 
+/** returns what hands over the line that waits for its line break, which is nothing for an output that is not read line by line */
 const listenToOutput = (stream: Readable | null, onData?: (data: Buffer) => void, onLine?: (line: string) => void) => {
   if (onData) stream?.on('data', onData);
-  if (!onLine) return;
+  if (!onLine) return () => {};
 
   // one for each stream of each worker, so that the pieces of two outputs do not end up in one line
   const lines = createLineSplitter(onLine);
   stream?.on('data', lines.write);
   stream?.on('end', lines.end);
+
+  return lines.end;
 };
 
 /** Starts the process of a worker with its stdio layout, and the channel its messages go through. */
@@ -46,7 +49,7 @@ const spawnWorker = ({
   onStderr,
   onStdoutLine,
   onStderrLine,
-}: SpawnParams): { instance: Worker; channel: Channel<WorkerInputEvent> } => {
+}: SpawnParams): { instance: Worker; channel: Channel<WorkerInputEvent>; flushOutput: () => void } => {
   // messages go through the socket pair (fourth stdio) instead of node's JSON IPC, which only carries handed-over client sockets
   // 'overlapped' is a plain pipe except on Windows, where a worker could not read and write it at once otherwise
   const instance = new Worker(command, {
@@ -65,10 +68,18 @@ const spawnWorker = ({
   const channel = createChannel<WorkerOutputEvent, WorkerInputEvent>(socket, (message) => onMessage(message, instance));
 
   // once per worker and from the start, so that nothing it writes waits unread in the pipe
-  listenToOutput(instance.instance.stdout, onStdout, onStdoutLine);
-  listenToOutput(instance.instance.stderr, onStderr, onStderrLine);
+  const flushStdout = listenToOutput(instance.instance.stdout, onStdout, onStdoutLine);
+  const flushStderr = listenToOutput(instance.instance.stderr, onStderr, onStderrLine);
 
-  return { instance, channel };
+  return {
+    instance,
+    channel,
+    // for a process that ends before the output of the worker does, as the lines that wait are only handed over when the output ends
+    flushOutput: () => {
+      flushStdout();
+      flushStderr();
+    },
+  };
 };
 
 export default spawnWorker;

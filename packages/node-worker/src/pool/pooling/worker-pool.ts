@@ -58,6 +58,8 @@ class WorkerPool implements WorkerBudgetMember {
   private readonly startTimeout: number;
   /** what a worker needs undone once it ended, see `PreparedWorker.onClose` */
   private readonly cleanups = new WeakMap<Worker, () => void>();
+  /** what hands over the unfinished lines of the output of the running workers, which a worker that ended no longer has: its output ended with it */
+  private readonly outputFlushers = new Map<Worker, () => void>();
   /** the paths that keep a number of workers running, see `keepWarm` */
   private readonly minimums = new Map<string, { options: SpawnOptions; count: number }>();
   /** a path that is held back after crashes is warmed again when it may be, one timer per path */
@@ -217,6 +219,12 @@ class WorkerPool implements WorkerBudgetMember {
     this.onDisposed = undefined;
   };
 
+  /**
+   * Hands over the lines that the running workers wrote without a line break after it, to `onStdoutLine` and `onStderrLine`, for a process that ends before the output of its
+   * workers does. Lines that come later are handed over as usual.
+   */
+  flushOutput = () => this.outputFlushers.forEach((flush) => flush());
+
   getWorkerCountForPath = (workerPath: string) => this.registry.getWorkerCountForPath(workerPath);
 
   getWorkerCount = () => this.registry.getWorkerCount();
@@ -279,7 +287,8 @@ class WorkerPool implements WorkerBudgetMember {
   private createWorker = (workerPath: string, options: SpawnOptions): Worker => {
     const id = randomUUID();
     const prepared = this.settings.prepareWorker?.({ workerPath, id }) ?? {};
-    const { instance, channel } = this.spawn(workerPath, this.mergeOptions(options, prepared), prepared);
+    const { instance, channel, flushOutput } = this.spawn(workerPath, this.mergeOptions(options, prepared), prepared);
+    this.outputFlushers.set(instance, flushOutput);
     const entry = this.createEntry(instance, workerPath, id);
     this.registry.add(instance, entry, channel);
     if (prepared.onClose) this.cleanups.set(instance, prepared.onClose);
@@ -325,6 +334,7 @@ class WorkerPool implements WorkerBudgetMember {
   private watchClose = (worker: Worker, entry: WorkerEntry) => {
     const uptime = watchWorkerUptime(this.settings.minUptime, () => this.restartBackoff.clear(entry.workerPath));
     worker.addEventListenerOnce('close', (code: number) => {
+      this.outputFlushers.delete(worker);
       const closed = { worker, entry, code, uptime, leases: [] };
       this.closeSteps.forEach((step) => step(closed));
     });

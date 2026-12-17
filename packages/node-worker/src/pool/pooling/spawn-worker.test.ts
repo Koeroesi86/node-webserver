@@ -89,6 +89,27 @@ describe('spawnWorker', () => {
     expect([onStdout.mock.calls, onStderr.mock.calls]).toEqual([[[Buffer.from('out')]], [[Buffer.from('err')]]]);
   });
 
+  it('hands over the lines that wait for their line break of both streams when asked to, and once only', () => {
+    const onStdoutLine = jest.fn();
+    const onStderrLine = jest.fn();
+    const { flushOutput } = spawnWorker({ workerPath: '/root/a.js', command: [], options: {}, onMessage: jest.fn(), onStdoutLine, onStderrLine });
+    const { stdout, stderr } = FakeWorker.instances[0].instance;
+
+    stdout.emit('data', Buffer.from('one\nlast words'));
+    stderr.emit('data', Buffer.from('broken'));
+    flushOutput();
+    flushOutput();
+    stdout.emit('end');
+
+    expect([onStdoutLine.mock.calls, onStderrLine.mock.calls]).toEqual([[['one'], ['last words']], [['broken']]]);
+  });
+
+  it('has nothing to hand over for an output that is not read line by line', () => {
+    const { flushOutput } = spawnWorker({ workerPath: '/root/a.js', command: [], options: {}, onMessage: jest.fn(), onStdout: jest.fn() });
+
+    expect(flushOutput).not.toThrow();
+  });
+
   it('hands over what the worker writes line by line, each stream with lines of its own, up to what ends without a line break', () => {
     const onStdoutLine = jest.fn();
     const onStderrLine = jest.fn();
