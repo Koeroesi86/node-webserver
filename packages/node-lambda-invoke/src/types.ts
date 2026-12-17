@@ -6,7 +6,7 @@ export interface HttpMiddlewareOptions {
   lambdaPath: string;
   handlerKey?: string;
   logger?: Logger;
-  /** names the lambdas in the lines about their processes (what they write, their exit code), in brackets after the time. None by default. */
+  /** names the lambdas in the lines about their processes (what they write, their exit code), in brackets after the time, and in the lines about their requests (invoking, a failure), in brackets in front. None by default. */
   label?: string;
   /** whether what the lambdas write goes to the `logger`. With `false` it is read and dropped. Defaults to true. */
   logOutput?: boolean;

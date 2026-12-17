@@ -484,6 +484,26 @@ describe('httpMiddleware', () => {
       expect((await fetch(`${baseUrl}/`)).status).toBe(502);
     });
 
+    it('names the lambda in the lines about a request, the invoking and the failure', async () => {
+      const logger = jest.fn();
+      await start({ handlerKey: 'missing.handler', label: 'api.localhost orders.list', logger });
+
+      expect((await fetch(`${baseUrl}/`)).status).toBe(502);
+
+      const labelled = logger.mock.calls.filter(([first]) => first === '[api.localhost orders.list]');
+      expect(labelled.map(([, message]) => message)).toContain('Invoking lambda');
+      expect(labelled.some(([, message]) => message instanceof Error)).toBe(true);
+    });
+
+    it('logs the lines about a request as they are without a label', async () => {
+      const logger = jest.fn();
+      await start({ logger });
+
+      await fetch(`${baseUrl}/hello`);
+
+      expect(logger.mock.calls.map(([first]) => first)).toContain('Invoking lambda');
+    });
+
     it('writes the headers of several values and the cookies', async () => {
       await start({ handlerKey: 'headers' });
 

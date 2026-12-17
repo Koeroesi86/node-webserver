@@ -3,7 +3,16 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { availableParallelism } from 'os';
 import { RequestBodyTooLargeError } from '../classes';
 import { DEFAULT_LIMIT_REQUEST_BODY, DEFAULT_START_TIMEOUT, DEFAULT_TIMEOUT } from '../constants';
-import { answerFailure, answerOutcome, createLambdaPool, createLambdaStatsSource, defaultLambdaStats, invokeLambda, sweepLambdaFolders } from '../lambda';
+import {
+  answerFailure,
+  answerOutcome,
+  createLabelledLogger,
+  createLambdaPool,
+  createLambdaStatsSource,
+  defaultLambdaStats,
+  invokeLambda,
+  sweepLambdaFolders,
+} from '../lambda';
 import { createWorkerRequestEvent } from '../event';
 import type { HttpMiddlewareOptions } from '../types';
 
@@ -38,6 +47,8 @@ function createHttpMiddleware(options: HttpMiddlewareOptions): HttpMiddleware {
     stats = defaultLambdaStats,
   } = options;
 
+  const log = createLabelledLogger(logger, label);
+
   sweepLambdaFolders();
   const pool = createLambdaPool({ lambdaPath, handlerKey, limit, acquireTimeout, startTimeout, timeout, restrictFileSystem, env, logger, label, logOutput });
   const statsSource = createLambdaStatsSource(lambdaPath, pool);
@@ -46,7 +57,7 @@ function createHttpMiddleware(options: HttpMiddlewareOptions): HttpMiddleware {
   const handle = (request: IncomingMessage, response: ServerResponse, pathParameters?: Record<string, string>) => {
     const requestId = randomUUID();
 
-    logger('Invoking lambda', `${lambdaPath}#${handlerKey}`);
+    log('Invoking lambda', `${lambdaPath}#${handlerKey}`);
 
     // a client that goes away while its request waits for a lambda leaves the line, instead of taking a lambda that nobody reads the answer of
     const clientGone = new AbortController();
@@ -80,7 +91,7 @@ function createHttpMiddleware(options: HttpMiddlewareOptions): HttpMiddleware {
     };
 
     handleRequest()
-      .catch((error) => answerFailure({ error, request, response, logger }))
+      .catch((error) => answerFailure({ error, request, response, logger: log }))
       .finally(() => response.off('close', onClose));
   };
 
