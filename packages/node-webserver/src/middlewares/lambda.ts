@@ -27,19 +27,19 @@ interface CreateLambdaParams {
   handler: string | undefined;
   limit: number | undefined;
   stats?: LambdaStats;
-  /** a server with routes runs several lambdas under one host, so their lines say which one wrote them */
-  named?: boolean;
+  /** a server with routes runs several lambdas under one host, so their lines say which one wrote them: this follows the host in the label */
+  name?: string;
 }
 
 /** the file without its extension and the handler, as `orders.list`: short, and what the lambda is rather than where it is mounted */
 const nameOf = (lambda: string, handler: string) => `${basename(lambda.replace(/\\/g, '/'), extname(lambda))}.${handler}`;
 
-const createLambda = ({ logger, hostname, config, lambda, handler, limit, stats, named }: CreateLambdaParams) =>
+const createLambda = ({ logger, hostname, config, lambda, handler, limit, stats, name }: CreateLambdaParams) =>
   httpMiddleware({
     lambdaPath: lambda.replace(/\\/g, '/'),
     handlerKey: handler || 'handler',
     logger: logger.info,
-    label: named ? `${hostname} ${nameOf(lambda, handler || 'handler')}` : hostname,
+    label: name ? `${hostname} ${name}` : hostname,
     // no lines are built for a level that is off
     logOutput: logger.isEnabled('info'),
     limit,
@@ -55,9 +55,15 @@ const createLambda = ({ logger, hostname, config, lambda, handler, limit, stats,
 /** what all the lambdas of a server share */
 type ServerLambdas = Pick<CreateLambdaParams, 'logger' | 'hostname' | 'config' | 'stats'>;
 
-const createFallbackLambda = (shared: ServerLambdas) =>
+const createFallbackLambda = (shared: ServerLambdas, nameOfLambda: (lambda: string, handler: string | undefined, where: string) => string) =>
   shared.config?.lambda
-    ? createLambda({ ...shared, lambda: shared.config.lambda, handler: shared.config.handler, limit: shared.config.limit, named: true })
+    ? createLambda({
+        ...shared,
+        lambda: shared.config.lambda,
+        handler: shared.config.handler,
+        limit: shared.config.limit,
+        name: nameOfLambda(shared.config.lambda, shared.config.handler, 'fallback'),
+      })
     : undefined;
 
 const dispatchRequest =
@@ -81,15 +87,31 @@ const lambdaMiddleware = (instance: ServerConfig, logger: Logger, stats?: Lambda
     return createLambda({ ...shared, lambda: config?.lambda || '', handler: config?.handler, limit: config?.limit });
   }
 
+  // two lambdas of one host with the same file name and handler (the same function on two routes, or `a/orders.js` and `b/orders.js`) are told apart by where they are mounted
+  const names = [...routes, ...(config?.lambda ? [{ lambda: config.lambda, handler: config.handler }] : [])].map(({ lambda, handler }) =>
+    nameOf(lambda, handler || 'handler')
+  );
+  const nameOfLambda = (lambda: string, handler: string | undefined, where: string) => {
+    const name = nameOf(lambda, handler || 'handler');
+    return names.filter((other) => other === name).length > 1 ? `${name} ${where}` : name;
+  };
+
   // the routes are matched before a lambda is taken, and each one has the pool and so the limit of its own lambda and handler
   const started: HttpMiddleware[] = [];
   try {
     const match = createLambdaRouteTable(
       routes,
-      ({ lambda, handler, limit }) => createLambda({ ...shared, lambda, handler, limit: limit ?? config?.limit, named: true }),
+      (route) =>
+        createLambda({
+          ...shared,
+          lambda: route.lambda,
+          handler: route.handler,
+          limit: route.limit ?? config?.limit,
+          name: nameOfLambda(route.lambda, route.handler, 'path' in route ? route.path : route.pattern),
+        }),
       started
     );
-    const fallback = createFallbackLambda(shared);
+    const fallback = createFallbackLambda(shared, nameOfLambda);
     started.push(...(fallback ? [fallback] : []));
 
     return Object.assign(dispatchRequest(match, fallback), { close: () => closeLambdas(started) });

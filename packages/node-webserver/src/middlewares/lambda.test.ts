@@ -235,6 +235,28 @@ describe('lambdaMiddleware', () => {
       ]);
     });
 
+    it('adds where a lambda is mounted when another one of the host has the same file name and handler', () => {
+      lambdaMiddleware(
+        instance({
+          lambda: orders,
+          handler: 'list',
+          routes: [
+            { path: '/orders', lambda: orders, handler: 'list' },
+            { pattern: '/orders/(?<id>[0-9]+)', lambda: orders, handler: 'list', limit: 2 },
+            { path: '/items', lambda: items },
+          ],
+        }),
+        createMockLogger()
+      );
+
+      expect(created.map(({ options }) => options.label).sort()).toEqual([
+        'lambda.localhost items.handler',
+        'lambda.localhost orders.list /orders',
+        'lambda.localhost orders.list /orders/(?<id>[0-9]+)',
+        'lambda.localhost orders.list fallback',
+      ]);
+    });
+
     it('keeps the host alone as the name of the one lambda of a server without routes', () => {
       lambdaMiddleware(instance({ lambda: rest, handler: 'main' }), createMockLogger());
 

@@ -256,7 +256,7 @@ Node throws some other failures to start a process instead, such as for a path t
 `startServer` does not start with such a command, and a reload with one keeps the servers that run.
 
 What workers and [lambdas](#lambdas) write is logged line by line in the same way, with the host name of their server: the stdout of a worker as info and its stderr as an error, both outputs of a lambda as info, and so is
-the exit code of a lambda that failed, which names the host too. Every process and output has lines of its own, so those of two workers are not mixed. A lambda server with `routes` runs several lambdas under one host, so the lines of each are named with the host, the file without its extension and the handler (`api.example.com orders.list`); a server with one lambda is named by the host alone.
+the exit code of a lambda that failed, which names the host too. Every process and output has lines of its own, so those of two workers are not mixed. A lambda server with `routes` runs several lambdas under one host, so the lines of each are named with the host, the file without its extension and the handler (`api.example.com orders.list`), followed by the path or pattern of the route (or `fallback`) when another lambda of the host has the same name (`api.example.com orders.list /orders`); a server with one lambda is named by the host alone.
 Unlike those of `child` applications, their lines that are not ended can still be lost when the server ends.
 
 ### Waiting for a worker
