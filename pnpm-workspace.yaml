@@ -2,8 +2,10 @@ packages:
   - packages/*
   - tools
 overrides:
-  vite: ^6.4.5
+  vite: ^6.4.6
   esbuild: ^0.25.0
+  semver@6: 6.3.2
+  semver@7: 7.8.6
 allowBuilds:
   esbuild: false
   '@parcel/watcher': false
