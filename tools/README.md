@@ -362,7 +362,7 @@ SERVER_PREFIX='taskset -c 0-2' K6_PREFIX='taskset -c 3' node tools/dist/scripts/
 On Ubuntu the workflow runs the comparison a second time with `SERVER_ENV=ACCESS_LOGS=1 MAIN_ONLY=1` (`compare-results-access-logs/`), so that the logger shows in the numbers. It is informational, does not fail the job, and only runs when the base knows `ACCESS_LOGS`,
 as a base that does not would run without access logs and the difference would not be about the logger.
 
-The results are in `compare-results/`, the exit code is 1 on a regression. Each run also shows the processor of the runner and how much of the time it was held back by its host (steal time) in the job summary, which explains runs that are slow for no reason of the code.
+The results are in `compare-results/`, the exit code is 1 on a regression. The table of each attempt (the comparison is made once more when it fails) is in `compare-summary-attempt-1.md` and `-2.md` of the results artifact, so that a row that failed in the first attempt can be read afterwards: the job log keeps only the last one. Each run also shows the processor of the runner and how much of the time it was held back by its host (steal time) in the job summary, which explains runs that are slow for no reason of the code.
 
 ### Thresholds
 
