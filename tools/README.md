@@ -364,6 +364,15 @@ as a base that does not would run without access logs and the difference would n
 
 The results are in `compare-results/`, the exit code is 1 on a regression. The table of each attempt (the comparison is made once more when it fails) is in `compare-summary-attempt-1.md` and `-2.md` of the results artifact, so that a row that failed in the first attempt can be read afterwards: the job log keeps only the last one. Each run also shows the processor of the runner and how much of the time it was held back by its host (steal time) in the job summary, which explains runs that are slow for no reason of the code.
 
+To count how often a row of the comparison fails over many runs (for the limits of #268), download the results of the runs and let `scripts/count-failed-attempts.ts` read the `compare-summary-attempt-<n>.md` of every attempt below a folder:
+
+```sh
+for run in <run id> <run id>; do gh run download "$run" -p 'load-test-results-*' -D "results/$run"; done
+node tools/dist/scripts/count-failed-attempts.js results
+```
+
+It prints how many attempts failed, and per row how often it failed, how often it was the only one to fail, and what the base and the pull request measured then.
+
 ### Thresholds
 
 They were calibrated on the 4 core GitHub runners of public repositories (see the notes in `example.ts`) and are about twice the worst
