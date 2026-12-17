@@ -3,6 +3,11 @@ exports.handler = (event, context, callback) => {
     return callback(new Error('boom'));
   }
 
+  // writes a line that does not end, which only the end of the server logs
+  if (event.path === '/unfinished') {
+    process.stdout.write('lambda last words');
+  }
+
   if (event.path === '/binary') {
     return callback(null, {
       statusCode: 200,
