@@ -126,17 +126,20 @@ describe('createWatchedProbe', () => {
     probe.close();
   });
 
-  it('does not list a directory with more entries than allowed', async () => {
-    const { base, exists } = countingBase();
-    const probe = createWatchedProbe(base, { maxEntries: 0 });
-
+  it('does not list a directory with more entries than allowed, and does not try again', async () => {
+    const watch = jest.spyOn(fsSync, 'watch');
+    await fs.writeFile(path.join(directory, 'other-file.txt'), 'content');
+    const probe = createWatchedProbe(uncachedProbe, { maxEntries: 1 });
     await probe.exists(path.join(directory, 'missing.txt'));
-    await new Promise((resolve) => setImmediate(resolve));
-    await new Promise((resolve) => setImmediate(resolve));
-    exists.mockClear();
     await probe.exists(path.join(directory, 'other-missing.txt'));
+    // the watcher is closed again once the directory turns out to be too large
+    while (probe.stats().directories > 0) await new Promise((resolve) => setImmediate(resolve));
 
-    expect(exists).toHaveBeenCalledTimes(1);
+    await probe.exists(path.join(directory, 'third-missing.txt'));
+
+    expect(probe.stats()).toEqual({ directories: 0, listings: 0, entries: 0 });
+    expect(watch).toHaveBeenCalledTimes(1);
+    watch.mockRestore();
     probe.close();
   });
 
