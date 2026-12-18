@@ -13,5 +13,6 @@ export const createGithubRequest =
       throw new Error(`${options?.method ?? 'GET'} ${path} answered ${response.status}: ${await response.text()}`);
     }
 
-    return JSON.parse(await response.text());
+    // rerun-failed-jobs may answer with no body
+    return JSON.parse((await response.text()) || '{}');
   };
