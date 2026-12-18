@@ -5,7 +5,7 @@ exports.handler = (event, context, callback) => {
 
   // writes a line that does not end, which only the end of the server logs
   if (event.path === '/unfinished') {
-    process.stdout.write('lambda last words');
+    process.stdout.write('lambda has written\nlambda last words');
   }
 
   if (event.path === '/binary') {
