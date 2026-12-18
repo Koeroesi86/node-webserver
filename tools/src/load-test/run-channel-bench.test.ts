@@ -79,4 +79,35 @@ describe('runChannelBench', () => {
     await failing;
     expect(child.kill).toHaveBeenCalledTimes(1);
   });
+
+  it('works out the figures of a case per message and per second from the time and the processor time it took', async () => {
+    // two seconds for the four messages of the case, in which two travel at a time, and 1.5 ms of processor time
+    jest.spyOn(process.hrtime, 'bigint').mockReturnValueOnce(0n).mockReturnValueOnce(2_000_000_000n);
+    jest.spyOn(process, 'cpuUsage').mockReturnValue({ user: 1000, system: 500 });
+
+    const [result] = await run('socket', 1, [{ name: 'timed', messages: 4, inFlight: 2, bodySize: 1000 }]);
+    jest.restoreAllMocks();
+
+    expect(result).toEqual({
+      name: 'timed',
+      messagesPerSecond: 2,
+      bodyMegabytesPerSecond: 0.002,
+      parentCpuMicroseconds: 375,
+      latencyMicroseconds: 1_000_000,
+    });
+  });
+
+  it('returns once the child is gone, not when it was told to go', async () => {
+    let gone = false;
+    child.kill = jest.fn(() => {
+      setImmediate(() => {
+        gone = true;
+        child.emit('close');
+      });
+    });
+
+    await run('socket', 0.00001, []);
+
+    expect(gone).toBe(true);
+  });
 });

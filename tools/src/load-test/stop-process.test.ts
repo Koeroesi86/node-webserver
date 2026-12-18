@@ -62,6 +62,19 @@ describe('stopProcess', () => {
     await expect(stopProcess(running)).resolves.toBeUndefined();
   });
 
+  describe.each([
+    ['exited by itself', { exitCode: 0, signalCode: null }],
+    ['ended by a signal', { exitCode: null, signalCode: 'SIGKILL' }],
+  ])('a process that is %s', (_name, ended) => {
+    it('is not signalled again', async () => {
+      const kill = jest.fn();
+
+      await stopProcess({ process: { ...ended, pid: 4321, kill }, exited: Promise.resolve() } as never);
+
+      expect(kill).not.toHaveBeenCalled();
+    });
+  });
+
   describe('on Windows, as far as taskkill is concerned', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform');
     const fake = (pid: number | undefined) => ({ process: { exitCode: null, signalCode: null, pid, kill: jest.fn() }, exited: Promise.resolve() });
