@@ -120,11 +120,13 @@ function getMiddleware(instance: ServerConfig, runtime: ServerRuntime, context: 
   }
   if (instance.type === 'lambda') {
     const handler = lambdaMiddleware(instance, logger, lambdaStats);
+    runtime.flushWorkerOutput = handler.flushOutput;
     // the pool stops a busy lambda once it answered, which its own timeout bounds
     return { handler, close: async () => handler.close() };
   }
   if (instance.type === 'worker') {
     const handler = getWorkerMiddleware(instance, logger, workerBudget);
+    runtime.flushWorkerOutput = handler.flushOutput;
     return { handler, close: handler.close };
   }
   return {

@@ -54,7 +54,7 @@ const configuration = {
   frontProcesses: fronts,
   ...(process.env.MAX_CONNECTIONS && { maxConnections: Number(process.env.MAX_CONNECTIONS) }),
   // the tests of the reload read the lines of the system log
-  logLevels: { system: process.env.SYSTEM_LOGS === 'true', info: false, success: false, error: true, warning: true },
+  logLevels: { system: process.env.SYSTEM_LOGS === 'true', info: process.env.INFO_LOGS === 'true', success: false, error: true, warning: true },
   portHttp: Number(process.env.PORT_HTTP),
   portHttps: Number(process.env.PORT_HTTPS),
   http2: true,

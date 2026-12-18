@@ -25,11 +25,12 @@ function cleanTmp(logger: Logger) {
 }
 
 function exitHandler(hosts: ServerState[]) {
-  hosts.forEach(({ runtime: { child, flushChildOutput } }) => {
+  hosts.forEach(({ runtime: { child, flushChildOutput, flushWorkerOutput } }) => {
     if (child) {
       child.kill('SIGTERM');
     }
     flushChildOutput?.();
+    flushWorkerOutput?.();
   });
 }
 

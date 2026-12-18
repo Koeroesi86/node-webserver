@@ -5,6 +5,9 @@ module.exports = async (event, callback) => {
   const body = await buffer(event.bodyStream);
   const size = Number(event.queryStringParameters.size);
 
+  // writes a line that does not end, which only the end of the server logs
+  if (event.queryStringParameters.unfinished) process.stdout.write('worker last words');
+
   callback({
     statusCode: 200,
     headers: { 'Content-Type': size ? 'text/plain' : 'application/json', 'X-Handled-By': 'worker' },

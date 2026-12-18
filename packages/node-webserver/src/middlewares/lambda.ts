@@ -5,7 +5,7 @@ import type { HttpMiddleware, LambdaStats } from '@koeroesi86/node-lambda-invoke
 import type { LambdaOptions, Logger, ServerConfig } from '../types';
 import createLambdaRouteTable from './lambda-route-table';
 
-type LambdaHandler = ((request: IncomingMessage, response: ServerResponse, next?: () => void) => void) & { close: () => void };
+type LambdaHandler = ((request: IncomingMessage, response: ServerResponse, next?: () => void) => void) & { close: () => void; flushOutput: () => void };
 
 /** the same message and shape as the failures of the lambdas, which API Gateway answers with a JSON object */
 const notFound = (response: ServerResponse) => {
@@ -77,6 +77,8 @@ const dispatchRequest =
 
 const closeLambdas = (started: HttpMiddleware[]) => started.forEach((route) => route.close());
 
+const flushLambdas = (started: HttpMiddleware[]) => started.forEach((route) => route.flushOutput());
+
 /** `stats` is where the pools of the lambdas list themselves, for the stats of the server that runs them */
 const lambdaMiddleware = (instance: ServerConfig, logger: Logger, stats?: LambdaStats): LambdaHandler => {
   const { hostname, lambdaOptions: config } = instance;
@@ -114,7 +116,7 @@ const lambdaMiddleware = (instance: ServerConfig, logger: Logger, stats?: Lambda
     const fallback = createFallbackLambda(shared, nameOfLambda);
     started.push(...(fallback ? [fallback] : []));
 
-    return Object.assign(dispatchRequest(match, fallback), { close: () => closeLambdas(started) });
+    return Object.assign(dispatchRequest(match, fallback), { close: () => closeLambdas(started), flushOutput: () => flushLambdas(started) });
   } catch (error) {
     closeLambdas(started);
     throw error;

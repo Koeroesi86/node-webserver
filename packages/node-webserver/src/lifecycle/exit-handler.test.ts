@@ -59,6 +59,17 @@ describe('addExitListeners', () => {
     expect(order).toEqual(['children', 'log']);
   });
 
+  it.each(['SIGINT', 'uncaughtException', 'exit'])('logs the unfinished lines of the workers and lambdas before the log is written on %s', (reason) => {
+    const order: string[] = [];
+    const flushWorkerOutput = jest.fn(() => order.push('workers'));
+    jest.mocked(logger.flush).mockImplementation(() => order.push('log'));
+    addExitListeners(logger, () => [{ instance: { hostname: 'a', protocol: 'http' }, runtime: { flushWorkerOutput } }]);
+
+    listeners[reason](reason);
+
+    expect(order).toEqual(['workers', 'log']);
+  });
+
   it('does not raise a signal when the process is exiting anyway', () => {
     addExitListeners(logger, () => []);
 

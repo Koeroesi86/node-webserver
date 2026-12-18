@@ -16,8 +16,13 @@ jest.mock('../middlewares/proxy', () => ({ __esModule: true, default: jest.fn(()
 jest.mock('../middlewares/shared-child', () => ({ __esModule: true, default: jest.fn(() => ({ handler: jest.fn(), close: jest.fn(), pid: () => 4321 })) }));
 // the agent of a target is checked by the test of the target store
 jest.mock('../proxy/retire-agent', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('../middlewares/lambda', () => ({ __esModule: true, default: jest.fn(() => Object.assign(jest.fn(), { close: jest.fn() })) }));
-jest.mock('@koeroesi86/node-worker-express', () => ({ middleware: jest.fn(() => Object.assign(jest.fn(), { close: jest.fn(async () => {}) })) }));
+jest.mock('../middlewares/lambda', () => ({
+  __esModule: true,
+  default: jest.fn(() => Object.assign(jest.fn(), { close: jest.fn(), flushOutput: jest.fn() })),
+}));
+jest.mock('@koeroesi86/node-worker-express', () => ({
+  middleware: jest.fn(() => Object.assign(jest.fn(), { close: jest.fn(async () => {}), flushOutput: jest.fn() })),
+}));
 
 describe('createInstanceHandler', () => {
   const logger = createMockLogger();
@@ -69,6 +74,20 @@ describe('createInstanceHandler', () => {
     await close(1000);
 
     expect(jest.mocked(middleware).mock.results[0].value.close).toHaveBeenCalledWith(1000);
+  });
+
+  it.each([
+    ['worker', () => jest.mocked(middleware).mock.results[0].value, { options: { root: '/' } }],
+    ['lambda', () => jest.mocked(lambdaMiddleware).mock.results[0].value, { lambdaOptions: { lambda: '/a.js' } }],
+  ] as const)('gives the runtime of a %s server what logs the lines its processes wrote without a line break', (type, made, config) => {
+    jest.mocked(middleware).mockClear();
+    jest.mocked(lambdaMiddleware).mockClear();
+    const runtime: ServerRuntime = {};
+
+    createInstanceHandler({ hostname: `${type}.localhost`, protocol: 'http', type, ...config }, runtime, { logger });
+    runtime.flushWorkerOutput?.();
+
+    expect(made().flushOutput).toHaveBeenCalledTimes(1);
   });
 
   describe('the output of the workers', () => {
