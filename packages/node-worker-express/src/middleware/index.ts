@@ -82,6 +82,7 @@ const workerMiddleware = (options: MiddlewareOptions): WorkerMiddleware => {
   });
 
   return Object.assign(handler, {
+    flushOutput: workerPool.flushOutput,
     close: (timeout?: number) => {
       unregisterMetrics();
       probe.close();

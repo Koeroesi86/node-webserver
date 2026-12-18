@@ -96,4 +96,8 @@ export interface MiddlewareOptions {
  * The middleware, and `close`, for a middleware that is not used any more: it stops the workers once they answered the requests they took, or all of them after `timeout` milliseconds
  * (0 by default), and resolves once they stopped.
  */
-export type WorkerMiddleware = RequestHandler & { close: (timeout?: number) => Promise<void> };
+export type WorkerMiddleware = RequestHandler & {
+  close: (timeout?: number) => Promise<void>;
+  /** hands over the lines that the running workers wrote without a line break after it, to `onStdoutLine` and `onStderrLine`: for a process that ends before their output does */
+  flushOutput: () => void;
+};

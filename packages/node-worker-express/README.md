@@ -22,6 +22,8 @@ pnpm --filter @koeroesi86/node-worker-express start
 
 `closeWebSockets(code = 1001, reason)` closes every websocket connection that is open with a close frame, for a process that is stopping (`node-webserver` calls it on `SIGTERM`).
 
+`middleware.flushOutput()` hands the lines that the running workers wrote without a line break after it to `onStdoutLine` and `onStderrLine`, for a process that ends before their output does.
+
 `middleware.close(timeout)` stops the workers of a middleware that is not used any more, each once it answered the requests it took, or all of them after `timeout` milliseconds, and removes its pool from the metrics and from its `workerBudget`. It resolves once the workers stopped.
 
 A middleware without a `workerBudget` stops its workers when the process exits. With one it does not: call `budget.close()` from an exit listener, which stops the workers of all the pools in it at once.

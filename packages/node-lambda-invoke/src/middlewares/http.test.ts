@@ -38,6 +38,10 @@ exports.handler = (event, context, callback) => {
       return callback(null, { statusCode: 200, body: 'denied ' + error.code });
     }
   }
+  if (event.path === '/unfinished-line') {
+    process.stdout.write('first line\\nlast words');
+    return respond();
+  }
   if (event.path === '/event') return callback(null, { statusCode: 200, body: JSON.stringify(event) });
   if (event.path === '/env') return callback(null, { statusCode: 200, body: JSON.stringify(process.env) });
   if (event.path.startsWith('/slow')) return setTimeout(respond, 100);
@@ -118,6 +122,7 @@ describe('httpMiddleware', () => {
   let pidFile: string;
   let server: http.Server;
   let baseUrl: string;
+  let started: HttpMiddleware;
   const spawned: ChildProcess[] = [];
   const closers: Array<() => void> = [];
   /** the module as the test loaded it last, `httpMiddleware` of it closes its lambdas when the test is over */
@@ -187,7 +192,8 @@ describe('httpMiddleware', () => {
   const start = async (options: Partial<HttpMiddlewareOptions> = {}) => {
     const { httpMiddleware } = load();
     // the lambdas get only the environment they are given
-    server = http.createServer(httpMiddleware({ lambdaPath, env: { PID_FILE: pidFile }, ...options }));
+    started = httpMiddleware({ lambdaPath, env: { PID_FILE: pidFile }, ...options });
+    server = http.createServer(started);
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://localhost:${(server.address() as { port: number }).port}`;
   };
@@ -199,6 +205,27 @@ describe('httpMiddleware', () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('echo /hello');
+  });
+
+  it('logs the line of a lambda that waits for its line break when asked to, for a process that ends before the lambda does', async () => {
+    const lines: string[] = [];
+    let firstLineLogged = () => {};
+    const logged = new Promise<void>((resolve) => {
+      firstLineLogged = resolve;
+    });
+    await start({
+      logger: (line) => {
+        lines.push(String(line));
+        if (String(line).endsWith('first line')) firstLineLogged();
+      },
+    });
+
+    await fetch(`${baseUrl}/unfinished-line`);
+    // what is in the same piece as the first line is read with it, so the last words wait in the splitter by then
+    await logged;
+    started.flushOutput();
+
+    expect(lines.filter((line) => /first line|last words/.test(line)).map((line) => line.replace(/^\[[^\]]*\] /, ''))).toEqual(['first line', 'last words']);
   });
 
   it('reuses a lambda while it is free', async () => {
