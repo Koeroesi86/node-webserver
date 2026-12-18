@@ -1,5 +1,6 @@
 export { default as answerFailure } from './answer-failure';
 export { default as answerOutcome } from './answer-outcome';
+export { default as createLabelledLogger } from './create-labelled-logger';
 export { default as createLambdaEnvironment } from './create-lambda-environment';
 export { default as createLambdaFolder } from './create-lambda-folder';
 export { default as createLambdaPool } from './create-lambda-pool';

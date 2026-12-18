@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { RequestBodyTooLargeError } from '../classes';
 import { DEFAULT_TIMEOUT } from '../constants';
 import { createWorkerRequestEvent } from '../event';
-import { answerFailure, answerOutcome, createLambdaPool, createLambdaStatsSource, invokeLambda, sweepLambdaFolders } from '../lambda';
+import { answerFailure, answerOutcome, createLabelledLogger, createLambdaPool, createLambdaStatsSource, invokeLambda, sweepLambdaFolders } from '../lambda';
 import type { LambdaStats, LambdaStatsSource } from '../types';
 import createHttpMiddleware from './http';
 
@@ -17,6 +17,7 @@ describe('httpMiddleware, in this process', () => {
   const source = { lambdaPath: 'source' } as LambdaStatsSource;
   let lease: { ready: jest.Mock; release: jest.Mock };
   let pool: { acquire: jest.Mock; dispose: jest.Mock };
+  let log: jest.Mock;
   let stats: LambdaStats;
   let response: EventEmitter & { writableFinished: boolean };
 
@@ -31,6 +32,8 @@ describe('httpMiddleware, in this process', () => {
     pool = { acquire: jest.fn().mockResolvedValue(lease), dispose: jest.fn().mockResolvedValue(undefined) };
     stats = { add: jest.fn(), remove: jest.fn(), getStats: jest.fn() };
     response = Object.assign(new EventEmitter(), { writableFinished: false });
+    log = jest.fn();
+    jest.mocked(createLabelledLogger).mockReturnValue(log);
     jest.mocked(createLambdaPool).mockReturnValue(pool as never);
     jest.mocked(createLambdaStatsSource).mockReturnValue(source);
     jest.mocked(createWorkerRequestEvent).mockReturnValue({ event: true } as never);
@@ -42,6 +45,14 @@ describe('httpMiddleware, in this process', () => {
 
     expect(sweepLambdaFolders).toHaveBeenCalledTimes(1);
     expect(stats.add).toHaveBeenCalledWith(source);
+  });
+
+  it('logs the request with the label of its lambda', () => {
+    const logger = jest.fn();
+    create({ logger, label: 'api' }).handle(request(), asResponse());
+
+    expect(createLabelledLogger).toHaveBeenCalledWith(logger, 'api');
+    expect(log).toHaveBeenCalledWith('Invoking lambda', '/lambda.js#handler');
   });
 
   it('answers a request with what its lambda said, and gives the lambda back', async () => {

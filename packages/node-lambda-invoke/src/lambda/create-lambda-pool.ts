@@ -3,6 +3,7 @@ import { resolve } from 'path';
 import { createWorkerBudget, WorkerPool } from '@koeroesi86/node-worker/pool';
 import { DRAIN_AFTER, STOP_GRACE } from '../constants';
 import type { Logger } from '../types';
+import createLabelledLogger from './create-labelled-logger';
 import createLambdaEnvironment from './create-lambda-environment';
 import createLambdaFolder from './create-lambda-folder';
 import createPermissionFlags from './create-permission-flags';
@@ -56,6 +57,7 @@ const createLambdaPool = ({
   logOutput = true,
 }: LambdaPoolParams) => {
   const prefix = label ? `[${label}] ` : '';
+  const labelled = createLabelledLogger(logger, label);
   const log = (line: string) => logger(`[${getDate()}] ${prefix}${line}`);
   // output that is not logged is read too, as a lambda would block on a full pipe
   const output = logOutput ? { onStdoutLine: log, onStderrLine: log } : { onStdout: discard, onStderr: discard };
@@ -93,7 +95,7 @@ const createLambdaPool = ({
         },
         onClose: () => {
           untrackFolder();
-          rm(folder.root, { recursive: true, force: true }).catch((error) => logger(error));
+          rm(folder.root, { recursive: true, force: true }).catch((error) => labelled(error));
         },
       };
     },
