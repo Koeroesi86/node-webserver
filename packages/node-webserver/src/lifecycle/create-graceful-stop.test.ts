@@ -106,7 +106,8 @@ describe('createGracefulStop', () => {
 
     await failed;
     const [timeLeft] = stopBehind.mock.calls[0] as unknown as [number];
-    expect(timeLeft).toBeLessThanOrEqual(50);
+    // the request held it for the whole timeout, so what is left is what the wait did not use
+    expect(timeLeft).toBeLessThan(50);
     expect(timeLeft).toBeGreaterThanOrEqual(0);
   });
   it('closes an HTTP/2 session once its streams are done, instead of waiting for the client', async () => {
@@ -146,5 +147,49 @@ describe('createGracefulStop', () => {
 
     expect(session.destroyed).toBe(true);
     secured.close();
+  });
+
+  it('stops sweeping the idle connections once it is done, and does not keep the process alive for the sweep', async () => {
+    const setIntervalSpy = jest.spyOn(global, 'setInterval');
+    const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
+
+    await createGracefulStop([server], async () => {})(1000);
+
+    const sweep = setIntervalSpy.mock.results[setIntervalSpy.mock.calls.findIndex(([, interval]) => interval === 50)].value;
+    setIntervalSpy.mockRestore();
+    const cleared = clearIntervalSpy.mock.calls.some(([timer]) => timer === sweep);
+    clearIntervalSpy.mockRestore();
+    expect(sweep.hasRef()).toBe(false);
+    expect(cleared).toBe(true);
+  });
+
+  describe('the header that tells a client to move on', () => {
+    /** a server that is not listening, asked to stop, and a request that it is handed after that */
+    const requestAfterStop = (request: object) => {
+      const idle = http.createServer();
+      const response = { headersSent: false, setHeader: jest.fn() };
+      createGracefulStop([idle], async () => {})(1000);
+      idle.emit('request', request, response);
+
+      return response;
+    };
+
+    it('is set on a request of HTTP/1.1, whose connection stays open', () => {
+      expect(requestAfterStop({ httpVersionMajor: 1 }).setHeader).toHaveBeenCalledWith('Connection', 'close');
+    });
+
+    it('is left out for HTTP/2, which forbids it', () => {
+      expect(requestAfterStop({ httpVersionMajor: 2 }).setHeader).not.toHaveBeenCalled();
+    });
+
+    it('is left out once the headers of the response are sent', () => {
+      const idle = http.createServer();
+      const response = { headersSent: true, setHeader: jest.fn() };
+      createGracefulStop([idle], async () => {})(1000);
+
+      idle.emit('request', { httpVersionMajor: 1 }, response);
+
+      expect(response.setHeader).not.toHaveBeenCalled();
+    });
   });
 });
