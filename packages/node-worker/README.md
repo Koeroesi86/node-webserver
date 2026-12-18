@@ -80,7 +80,7 @@ It rejects with `WorkerBusyError` (the line is full, or the request waited for `
 | `prepareWorker` | called for every worker before it starts: returns the spawn `options` that replace the ones of the request (`env` as a whole, so an allowlist stays one; `execArgv` for the flags of node), and `onClose`, called once the worker ended or could not be started, to remove what was made for it (folders) |
 
 The lease has `send`, `subscribe`, `handOff` and `release`, and for a pool that waits for the handshake `ready()`, which resolves when the worker is ready for its request. `kill()` kills a worker whose request ran out of time without counting a crash,
-the lease is still to be released. `getStats()` has `workers`, `starting` (workers that are not ready yet), `active` (requests that run), `waiting`, `refused`, `abandoned`, `evicted`, `failing` and `paths`.
+the lease is still to be released. `flushOutput()` hands over the lines that the running workers wrote without a line break after it, to `onStdoutLine` and `onStderrLine`: for a process that ends before the output of its workers does, as these lines are handed over when the output ends. `getStats()` has `workers`, `starting` (workers that are not ready yet), `active` (requests that run), `waiting`, `refused`, `abandoned`, `evicted`, `failing` and `paths`.
 
 `createLineSplitter(onLine, maxLength?)` puts the pieces that are read from a stream together to whole lines: `write(piece)` takes them, `end()` hands over what has no line break after it.
 A line ends at `\n`, `\r\n` or `\r`, blank lines are left out, trailing whitespace is removed, and a line longer than `maxLength` (16384 characters, `MaxLineLength`) comes in pieces of that length.

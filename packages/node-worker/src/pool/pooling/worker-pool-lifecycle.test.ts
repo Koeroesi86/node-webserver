@@ -309,6 +309,21 @@ describe('WorkerPool', () => {
       expect([onStdoutLine.mock.calls, onStderrLine.mock.calls]).toEqual([[['second'], ['first']], [['error']]]);
     });
 
+    it('hands over the unfinished lines of the running workers when asked to, not those of a worker that ended', () => {
+      const onStdoutLine = jest.fn();
+      const pool = createPool({ onStdoutLine });
+
+      pool.warm(pathA, {});
+      pool.warm(pathB, {});
+      const [first, second] = FakeWorker.instances;
+      output(first).stdout.emit('data', Buffer.from('still writing'));
+      output(second).stdout.emit('data', Buffer.from('gone'));
+      second.exit(0);
+      pool.flushOutput();
+
+      expect(onStdoutLine.mock.calls).toEqual([['still writing']]);
+    });
+
     it('listens once for a worker, however many requests it gets', async () => {
       const pool = createPool({ onStdout: jest.fn(), onStderr: jest.fn() });
 
