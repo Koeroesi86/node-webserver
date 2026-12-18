@@ -1,3 +1,4 @@
+import { until } from './helpers/reloaded-folder';
 import { startServer } from './helpers/start-server';
 
 const itWithSignals = process.platform === 'win32' ? it.skip : it;
@@ -16,7 +17,7 @@ describe('the server, when it ends at once while a worker or a lambda has a line
     server.signalAll('SIGUSR2');
     await server.exited;
 
-    expect(server.output()).toContain('lambda last words');
-    expect(server.output()).toContain('worker last words');
+    // only the primary is known to be gone: the front that logs the lines may still be writing
+    await until(server, () => ['lambda last words', 'worker last words'].every((words) => server.output().includes(words)));
   });
 });
