@@ -44,6 +44,7 @@ jobs:
           # comparison-limits: the limits of the comparison with the base (see tools/README.md) that differ from the defaults. The identical code measured up to 40% apart on these systems.
           # comparison-rounds: runs of each side, the median of which is compared. The systems with the large spread between runs of the same side get more of them.
           # access-logs-comparison: also compares the base with the pull request with the access logs on (informational), where the logger shows in the numbers. One system is enough for that.
+          # macOS has 60 ms for `secure`: its runners measured 13-44 ms, and the slowest failed the 40 ms of p95-factor with code that had not slowed down (see tools/README.md).
           # p95-factor: multiplies the p95 allowed for every route, where everything is slower and shared runners are noisier.
           - os: ubuntu-latest
             requests-per-core: 250
@@ -70,7 +71,7 @@ jobs:
             cpu-max-p95-ms: 170
             cpu-rate: 100
             cpu-max-dropped: 60
-            p95-overrides: ''
+            p95-overrides: 'secure=60'
             comparison-limits: 'MAX_THROUGHPUT_DROP=0.4 MAX_P95_INCREASE=1 MAX_CPU_P95_INCREASE=1 MIN_P95_DIFFERENCE_MS=15'
             comparison-rounds: 5
             access-logs-comparison: false

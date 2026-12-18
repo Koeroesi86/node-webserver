@@ -5,7 +5,11 @@ describe('createGithubRequest', () => {
   let github: Awaited<ReturnType<typeof startFakeGithub>>;
 
   beforeAll(async () => {
-    github = await startFakeGithub(({ path }) => (path === '/missing' ? { status: 404, body: { message: 'Not Found' } } : { body: { behind_by: 1 } }));
+    github = await startFakeGithub(({ path }) => {
+      if (path === '/empty') return { status: 201, body: undefined };
+
+      return path === '/missing' ? { status: 404, body: { message: 'Not Found' } } : { body: { behind_by: 1 } };
+    });
   });
 
   afterAll(() => github.stop());
@@ -13,6 +17,10 @@ describe('createGithubRequest', () => {
   it('sends the token, the method and the body, and gives the parsed answer', async () => {
     await expect(createGithubRequest('secret', github.url)('/repos/a/b', { method: 'PUT', body: '{}' })).resolves.toEqual({ behind_by: 1 });
     expect(github.calls).toContainEqual({ method: 'PUT', path: '/repos/a/b', authorization: 'Bearer secret', body: '{}' });
+  });
+
+  it('takes an answer without a body as an empty one', async () => {
+    await expect(createGithubRequest('secret', github.url)('/empty')).resolves.toEqual({});
   });
 
   it('fails for a status that is not ok, with the method, the status and the answer', async () => {

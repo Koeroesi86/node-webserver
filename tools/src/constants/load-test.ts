@@ -19,3 +19,10 @@ export const routeDurationPattern = /^http_req_duration\{route:(.+)\}$/;
 
 /** the official image of k6 (https://hub.docker.com/r/grafana/k6), the version the workflow installs */
 export const k6Image = 'grafana/k6:1.2.2';
+
+/** the jobs of pr-checks.yml that run load-test.yml */
+export const loadTestJobPattern = /^load-test \/ load-test \(.+\)$/;
+/** the job that fails whenever another one does */
+export const requiredChecksJob = 'required-checks';
+/** the first run of a workflow and two retries */
+export const maxRunAttempts = 3;

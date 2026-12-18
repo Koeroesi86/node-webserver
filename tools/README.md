@@ -19,7 +19,7 @@ Everything is in `src/`, the tests (`*.test.ts`) are next to the code they test:
 
 | Folder | What is in it |
 | --- | --- |
-| `scripts/` | the entries, one file for every command: `version.ts`, `load-test.ts`, `compare.ts`, `compare-with-base.ts`, `summary.ts`, `runner.ts`, `check-pull-request.ts`, `check-layout.ts`, `automerge-label.ts`, `rebase-auto-merge.ts`, `close-merged-branches.ts`, `channel-bench.ts` (and `channel-bench-child.ts`, the process it measures against). They read the arguments and the environment and call the utils, their tests run the compiled script from `dist/scripts/` |
+| `scripts/` | the entries, one file for every command: `version.ts`, `load-test.ts`, `compare.ts`, `compare-with-base.ts`, `summary.ts`, `runner.ts`, `check-pull-request.ts`, `check-layout.ts`, `automerge-label.ts`, `rebase-auto-merge.ts`, `close-merged-branches.ts`, `retry-load-tests.ts`, `channel-bench.ts` (and `channel-bench-child.ts`, the process it measures against). They read the arguments and the environment and call the utils, their tests run the compiled script from `dist/scripts/` |
 | `k6/` | the k6 scenarios (`example.ts`, `cpu.ts`, `download.ts` and the others), which k6 runs itself and which have their own `tsconfig.k6.json` (in the root of `tools`) for the k6 types. `pnpm build` type checks them |
 | `utils/` and `branches/`, `checks/`, `compare/`, `coverage-report/`, `load-test/`, `merge-queue/`, `report/`, `versions/` | the functions the scripts are made of, one per file; `utils/` holds what belongs to none of the domains |
 | `types/` | the interfaces shared by the scripts and the utils |
@@ -373,6 +373,12 @@ node tools/dist/scripts/count-failed-attempts.js results
 
 It prints how many attempts failed, and per row how often it failed, how often it was the only one to fail, and what the base and the pull request measured then.
 
+### Runners that fail
+
+A shared runner is sometimes never assigned, or lost in the middle of a job. `retry-load-tests.yml` runs the failed jobs again (`scripts/retry-load-tests.ts`), once the run has ended, up to the third attempt. It does so only when all that failed are load test jobs (and `required-checks`, which fails with them) that were cancelled or got no runner, without a step that failed.
+
+A run that was cancelled as a whole (by hand or by a newer one), or that a newer run of its branch replaced, is left alone, and so is one with any other failure: GitHub can only run all failed jobs of a run again. The workflow runs from `master`, so a change to it shows after it is merged.
+
 ### Thresholds
 
 They were calibrated on the 4 core GitHub runners of public repositories (see the notes in `example.ts`) and are about twice the worst
@@ -386,7 +392,7 @@ The workflow scales the throughput floor with the core count of the runner.
 The workflow runs the same steps on the three systems (bash, also on Windows), with what differs set in its matrix, as the other systems are slower at starting processes and their runners have less to share:
 
 - there is no `taskset`, so the server and k6 share the cores instead of having cores of their own, and the throughput floor is lower for each core (`requests-per-core`),
-- the p95 of the routes is allowed to be higher (`P95_FACTOR` multiplies all of them, `P95_OVERRIDES` of `example.ts` sets some, for example the lambdas, which are processes, and the time to connect a websocket), and the CPU bound run has its own p95, rate and number of dropped requests it may have (`MAX_P95_MS`, `CPU_RATE`, `MAX_DROPPED`),
+- the p95 of the routes is allowed to be higher (`P95_FACTOR` multiplies all of them, `P95_OVERRIDES` of `example.ts` sets some, for example the lambdas, which are processes, the time to connect a websocket, and the `secure` route on macOS, which measured 13-44 ms there, too close to the 40 ms of the factor), and the CPU bound run has its own p95, rate and number of dropped requests it may have (`MAX_P95_MS`, `CPU_RATE`, `MAX_DROPPED`),
 - the limits of the comparison with the base are wider (`MAX_THROUGHPUT_DROP` and the others in the table above), as the same code measured up to 40% apart there. They still catch a collapse,
 - the comparison fails the job there too, as on Linux, and is made once more when it fails (the summary shows both attempts): noise on a shared runner rarely fails twice, a slowdown of the code does. It used to be informational (issue #54) after a few runs that were far apart. Seven pull requests that do not touch the request path (October 2026) passed it on both systems with the wider limits: the medians of the throughput were within −5.3%..+3.9% on Windows and −6.2%..+14.7% on macOS (limit 40%), and the p95 of a route at most +72% on Windows (limit +100%) and +30% on macOS. What the earlier pull requests showed:
   - on Windows the first run of the comparison (always the base) measured 3 to 7 times the throughput of the other nine (4,385 to 10,818 req/s against 1,250 to 2,750), in every one of them. The step that stopped the server of the single run before it ended the server only: its 53 workers and lambdas stayed. Since that step ends the whole tree (`taskkill /T`) the first run is like the others (1,479 req/s, the runs within 1,214-1,542). Each run of the comparison logs its share of failed requests and checks, its slowest route and (on Linux) the steal time, which tells such a run apart. The lambdas are the slowest route there (a p95 of 540-700 ms, against 15-40 ms on Linux and macOS, see issue #38),
