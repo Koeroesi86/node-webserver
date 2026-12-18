@@ -1,6 +1,8 @@
 export { compareFiles } from './compare-files';
 export { compareSummaries } from './compare-summaries';
 export { compareWithBase } from './compare-with-base';
+export { countFailedMetrics } from './count-failed-metrics';
+export { formatAttemptCounts } from './format-attempt-counts';
 export { getRouteP95 } from './get-route-p95';
 export { getRoutes } from './get-routes';
 export { isComparable } from './is-comparable';
@@ -10,3 +12,5 @@ export { judgeP95 } from './judge-p95';
 export { findExcludedRoutes, judgeRoutes } from './judge-routes';
 export { judgeThroughput } from './judge-throughput';
 export { limitsFromEnvironment } from './limits-from-environment';
+export { parseSummaryRows } from './parse-summary-rows';
+export { readAttemptSummaries } from './read-attempt-summaries';
