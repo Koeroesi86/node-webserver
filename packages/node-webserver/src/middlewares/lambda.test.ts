@@ -115,7 +115,7 @@ describe('lambdaMiddleware', () => {
     beforeEach(() => {
       created.length = 0;
       jest.mocked(httpMiddleware).mockImplementation((options) => {
-        const middleware = Object.assign(jest.fn(), { handle: jest.fn(), close: jest.fn() });
+        const middleware = Object.assign(jest.fn(), { handle: jest.fn(), close: jest.fn(), flushOutput: jest.fn() });
         created.push({ options, middleware });
         return middleware;
       });
