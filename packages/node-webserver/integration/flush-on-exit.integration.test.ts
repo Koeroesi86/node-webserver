@@ -11,6 +11,11 @@ const itWithFronts = process.platform === 'win32' || os.availableParallelism() <
 const askLambda = async (server: RunningServer) => expect((await server.get('lambda.localhost', '/unfinished')).status).toBe(201);
 const askWorker = async (server: RunningServer) => expect((await server.get('worker.localhost', '/?unfinished=1')).status).toBe(200);
 
+const killAndStop = async (server: RunningServer) => {
+  if (!server.hasExited()) server.signalAll('SIGKILL');
+  await server.stop();
+};
+
 /** the lines of the output of a front, or of a server that runs without fronts */
 const linesOf = (server: RunningServer, front = '') =>
   server
@@ -22,14 +27,33 @@ const linesOf = (server: RunningServer, front = '') =>
 const hasRead = (server: RunningServer, front?: string) =>
   ['lambda has written', 'worker has written'].every((written) => linesOf(server, front).some((line) => line.includes(written)));
 
+/** asks until every front has a line of its own that does not end: the fronts take the connections mostly in turns, but not strictly */
+const askEveryFront = async (server: RunningServer, ask: typeof askLambda, written: string, fronts: string[], tries = 20): Promise<void> => {
+  await ask(server);
+  if (tries === 1 || fronts.every((front) => linesOf(server, front).some((line) => line.includes(written)))) return;
+
+  await askEveryFront(server, ask, written, fronts, tries - 1);
+};
+
 /** the line that did not end is logged, and not only as the start of the line that a later request completed */
 const hasLogged = (server: RunningServer, front?: string) =>
   ['lambda last words', 'worker last words'].every((words) => linesOf(server, front).some((line) => line.endsWith(words)));
 
 describe('the server, when it ends at once while a worker or a lambda has a line that does not end', () => {
+  const servers: RunningServer[] = [];
+  const start = async (env: Record<string, string>) => {
+    const server = await startServer({ INFO_LOGS: 'true', ...env }, { ownGroup: true });
+    servers.push(server);
+
+    return server;
+  };
+
+  // a case that fails before its signal leaves the server running, which keeps Jest from exiting
+  afterEach(() => Promise.all(servers.splice(0).map(killAndStop)));
+
   // SIGUSR2 ends every process without stopping the workers softly, so nothing but the exit handler hands over the lines that wait
   itWithSignals('logs the line before it ends', async () => {
-    const server = await startServer({ INFO_LOGS: 'true' }, { ownGroup: true });
+    const server = await start({});
     // the last line stays unfinished in the pool, as it has no newline
     await askLambda(server);
     await askWorker(server);
@@ -43,9 +67,9 @@ describe('the server, when it ends at once while a worker or a lambda has a line
 
   itWithFronts('logs the lines of every front before it ends', async () => {
     const fronts = ['[front-1]', '[front-2]'];
-    const server = await startServer({ INFO_LOGS: 'true', FRONT_PROCESSES: '2' }, { ownGroup: true });
-    // the connections go to the fronts in turns: asking twice in a row reaches each of them with each
-    for (const ask of [askLambda, askLambda, askWorker, askWorker]) await ask(server);
+    const server = await start({ FRONT_PROCESSES: '2' });
+    await askEveryFront(server, askLambda, 'lambda has written', fronts);
+    await askEveryFront(server, askWorker, 'worker has written', fronts);
     await until(server, () => fronts.every((front) => hasRead(server, front)));
 
     server.signalAll('SIGUSR2');
