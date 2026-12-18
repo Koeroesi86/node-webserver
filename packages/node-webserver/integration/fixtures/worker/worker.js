@@ -6,7 +6,7 @@ module.exports = async (event, callback) => {
   const size = Number(event.queryStringParameters.size);
 
   // writes a line that does not end, which only the end of the server logs
-  if (event.queryStringParameters.unfinished) process.stdout.write('worker last words');
+  if (event.queryStringParameters.unfinished) process.stdout.write('worker has written\nworker last words');
 
   callback({
     statusCode: 200,
