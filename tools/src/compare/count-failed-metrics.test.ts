@@ -37,4 +37,17 @@ describe('countFailedMetrics', () => {
 
     expect(metrics.map(({ metric }) => metric)).toEqual(['Throughput (req/s)', 'CPU bound dropped requests']);
   });
+
+  it('does not count the rows that are only informational as failed', () => {
+    const counts = countFailedMetrics([summary(cpu('82', '➖'), throughput('❌'))]);
+
+    expect(counts.metrics.map(({ metric }) => metric)).toEqual(['Throughput (req/s)']);
+    expect(counts.metrics[0].alone).toBe(1);
+  });
+
+  it('lists the metrics that failed as often by their name', () => {
+    const counts = countFailedMetrics([summary(throughput('❌'), cpu('82', '❌'))]);
+
+    expect(counts.metrics.map(({ metric }) => metric)).toEqual(['CPU bound dropped requests', 'Throughput (req/s)']);
+  });
 });

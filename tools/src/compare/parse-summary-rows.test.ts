@@ -35,4 +35,12 @@ describe('parseSummaryRows', () => {
   it('leaves out a table of other columns', () => {
     expect(parseSummaryRows('| `http_req_failed` | `rate<0.01` | ❌ failed |')).toEqual([]);
   });
+
+  it.each([
+    ['without the pipe in front', '- a | b | c | d | ❌ |'],
+    ['without the pipe at the end', '| a | b | c | d | ❌xy'],
+    ['with more cells than the table has', '| a | b | c | d | ❌ | e |'],
+  ])('leaves out a line %s', (_name, line) => {
+    expect(parseSummaryRows(line)).toEqual([]);
+  });
 });

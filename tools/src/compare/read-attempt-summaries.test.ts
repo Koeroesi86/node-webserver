@@ -1,7 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as fs from 'node:fs';
 import { readAttemptSummaries } from './read-attempt-summaries';
+
+jest.mock('node:fs', () => {
+  const actual = jest.requireActual('node:fs');
+
+  return { ...actual, readdirSync: jest.fn(actual.readdirSync) };
+});
 
 describe('readAttemptSummaries', () => {
   let folder = '';
@@ -35,5 +42,21 @@ describe('readAttemptSummaries', () => {
 
   it('finds nothing in an empty folder', () => {
     expect(readAttemptSummaries(folder)).toEqual([]);
+  });
+
+  it('puts the summaries in the order of their paths whatever order the folder lists them in', () => {
+    write('run-1/compare-summary-attempt-1.md', 'first');
+    write('run-2/compare-summary-attempt-1.md', 'second');
+    jest.mocked(fs.readdirSync).mockReturnValueOnce(['run-2/compare-summary-attempt-1.md', 'run-1/compare-summary-attempt-1.md'] as never);
+
+    expect(readAttemptSummaries(folder)).toEqual(['first', 'second']);
+  });
+
+  it('leaves out a summary that cannot be read', () => {
+    write('run-1/compare-summary-attempt-1.md', 'attempt');
+    mkdirSync(join(folder, 'run-2', 'compare-summary-attempt-1.md'), { recursive: true });
+
+    // toEqual would not tell an undefined that is left from the end of the list
+    expect(readAttemptSummaries(folder)).toStrictEqual(['attempt']);
   });
 });
