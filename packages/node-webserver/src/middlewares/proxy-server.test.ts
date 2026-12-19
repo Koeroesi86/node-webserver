@@ -381,13 +381,16 @@ describe('proxyServerMiddleware', () => {
       expect((await control(port, 'GET')).status).toBe(404);
     });
 
-    it('sets no target from a body that is larger than the limit', async () => {
+    it.each([
+      ['just above', CONTROL_BODY_LIMIT],
+      ['far above', 5_000_000],
+    ])('answers 413 to a body %s the limit, and sets no target', async (_, size) => {
       const port = await startProxy({ dynamic: { token } }, { trustLoopback: true });
-      const body = { target: 'http://203.0.113.7', padding: 'a'.repeat(CONTROL_BODY_LIMIT) };
 
-      // the connection is closed with the body, before the client can be told why
-      await control(port, 'PUT', body).catch(() => undefined);
+      const reply = await control(port, 'PUT', { target: 'http://203.0.113.7', padding: 'a'.repeat(size) });
 
+      expect(reply.status).toBe(413);
+      expect(reply.text).toContain('must not be larger than');
       expect((await control(port, 'GET')).status).toBe(404);
     });
 

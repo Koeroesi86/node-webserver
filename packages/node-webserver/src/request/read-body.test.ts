@@ -16,15 +16,22 @@ describe('readBody', () => {
     await expect(body).resolves.toBe('hello');
   });
 
-  it('rejects and destroys the request once the body grows beyond the limit', async () => {
+  it('rejects a body beyond the limit only once all of it has arrived, without closing the request', async () => {
     const request = createRequest();
-    const body = readBody(request as unknown as Request, 4);
+    const rejected = jest.fn();
+    const body = readBody(request as unknown as Request, 4).catch(rejected);
 
     request.emit('data', Buffer.from('abc'));
     request.emit('data', Buffer.from('de'));
+    await new Promise(setImmediate);
 
-    await expect(body).rejects.toThrow('The body is larger than 4 bytes.');
-    expect(request.destroy).toHaveBeenCalledTimes(1);
+    expect(rejected).not.toHaveBeenCalled();
+    expect(request.destroy).not.toHaveBeenCalled();
+
+    request.emit('end');
+    await body;
+
+    expect(rejected).toHaveBeenCalledWith(new Error('The body is larger than 4 bytes.'));
   });
 
   it('accepts a body of exactly the limit', async () => {
