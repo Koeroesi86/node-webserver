@@ -169,7 +169,9 @@ describe('workerInvoke', () => {
   afterAll(() => fs.rm(folder, { recursive: true, force: true }));
 
   beforeEach(() => {
-    received = [];
+    // each worker fills the array of its own test: what the one of the test before still has in its pipe must not show up in this one
+    const messages: Received[] = [];
+    received = messages;
     markers.forEach((name) => fsSync.rmSync(path.join(folder, name), { force: true }));
     // the channel is the fourth stdio and the IPC channel the fifth, as the pool starts workers
     child = spawn(process.execPath, [path.join(folder, 'worker-invoke.js'), path.join(folder, 'worker.js')], {
@@ -177,7 +179,7 @@ describe('workerInvoke', () => {
     });
     const socket = child.stdio[3];
     if (!(socket instanceof Duplex)) throw new Error('The worker has no channel.');
-    channel = createChannel<Received, WorkerInputEvent>(socket, (message) => received.push(message));
+    channel = createChannel<Received, WorkerInputEvent>(socket, (message) => messages.push(message));
     child.stdout.resume();
     child.stderr.resume();
   });
