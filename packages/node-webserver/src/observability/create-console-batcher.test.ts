@@ -4,10 +4,13 @@ describe('createConsoleBatcher', () => {
   let consoleLog: jest.SpyInstance;
 
   beforeEach(() => {
+    // a test that leaves a line waiting would otherwise have it written during the next one
+    jest.useFakeTimers();
     consoleLog = jest.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
@@ -17,12 +20,12 @@ describe('createConsoleBatcher', () => {
     expect(consoleLog).not.toHaveBeenCalled();
   });
 
-  it('writes the lines of a turn in one write, in order', async () => {
+  it('writes the lines of a turn in one write, in order', () => {
     const batcher = createConsoleBatcher();
 
     batcher.log(['a']);
     batcher.log(['b', 1]);
-    await new Promise(setImmediate);
+    jest.runAllTimers();
 
     expect(consoleLog).toHaveBeenCalledTimes(1);
     expect(consoleLog).toHaveBeenCalledWith('a\nb 1');
@@ -38,24 +41,24 @@ describe('createConsoleBatcher', () => {
     expect(consoleLog).toHaveBeenCalledWith('[a] one is 1\n[a] two');
   });
 
-  it('writes the lines of the next turn in another write', async () => {
+  it('writes the lines of the next turn in another write', () => {
     const batcher = createConsoleBatcher();
 
     batcher.log(['a']);
-    await new Promise(setImmediate);
+    jest.runAllTimers();
     batcher.log(['b']);
-    await new Promise(setImmediate);
+    jest.runAllTimers();
 
     expect(consoleLog).toHaveBeenNthCalledWith(1, 'a');
     expect(consoleLog).toHaveBeenNthCalledWith(2, 'b');
   });
 
-  it('writes what waits when flushed, and not again afterwards', async () => {
+  it('writes what waits when flushed, and not again afterwards', () => {
     const batcher = createConsoleBatcher();
 
     batcher.log(['a']);
     batcher.flush();
-    await new Promise(setImmediate);
+    jest.runAllTimers();
     batcher.flush();
 
     expect(consoleLog).toHaveBeenCalledTimes(1);
