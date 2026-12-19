@@ -4,6 +4,7 @@ import https from 'https';
 import net from 'net';
 import { once } from 'events';
 import proxyServerMiddleware from './proxy-server';
+import { CONTROL_BODY_LIMIT, CONTROL_UPDATES_PER_WINDOW } from '../constants';
 import createMockLogger from '../observability/mock-logger.test-helper';
 import type { ProxyOptions, ServerConfig } from '../types';
 
@@ -357,6 +358,37 @@ describe('proxyServerMiddleware', () => {
       }
 
       expect((await control(port, 'GET')).status).toBe(429);
+    });
+
+    it('takes only so many updates of a host in a window', async () => {
+      const port = await startProxy({ dynamic: { token } }, { trustLoopback: true });
+      for (let update = 0; update < CONTROL_UPDATES_PER_WINDOW; update += 1) {
+        expect((await control(port, 'PUT', { target: 'http://203.0.113.7' })).status).toBe(200);
+      }
+
+      expect((await control(port, 'PUT', { target: 'http://203.0.113.8' })).status).toBe(429);
+      expect((await control(port, 'GET')).text).toContain('203.0.113.7');
+    });
+
+    it('refuses a body that is not JSON', async () => {
+      const port = await startProxy({ dynamic: { token } }, { trustLoopback: true });
+      const headers = { Authorization: `Bearer ${token}`, 'X-Forwarded-Proto': 'https' };
+
+      const reply = await request(port, controlPath, { method: 'PUT', headers, body: '{"port":' });
+
+      expect(reply.status).toBe(400);
+      expect(reply.text).toContain('The body must be JSON.');
+      expect((await control(port, 'GET')).status).toBe(404);
+    });
+
+    it('sets no target from a body that is larger than the limit', async () => {
+      const port = await startProxy({ dynamic: { token } }, { trustLoopback: true });
+      const body = { target: 'http://203.0.113.7', padding: 'a'.repeat(CONTROL_BODY_LIMIT) };
+
+      // the connection is closed with the body, before the client can be told why
+      await control(port, 'PUT', body).catch(() => undefined);
+
+      expect((await control(port, 'GET')).status).toBe(404);
     });
 
     it('answers only GET, PUT and DELETE', async () => {
