@@ -1,5 +1,6 @@
 export { default as findCertificateProblems } from './find-certificate-problems';
 export { default as findChildProblems } from './find-child-problems';
+export { default as findCrontabProblems } from './find-crontab-problems';
 export { default as findDuplicateProblems } from './find-duplicate-problems';
 export type { ServerEntry } from './find-duplicate-problems';
 export { default as findErrorPageProblems } from './find-error-page-problems';

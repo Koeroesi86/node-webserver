@@ -25,6 +25,8 @@ export interface LoadedInstance extends InstanceHandler, ServerState {
   files: string[];
   /** of the content of the files, to tell whether they changed */
   fingerprint?: string;
+  /** the jobs and comments of its crontab file, as they were loaded */
+  crontab?: string[];
 }
 
 /** servers that were loaded and started, and serve nothing yet */

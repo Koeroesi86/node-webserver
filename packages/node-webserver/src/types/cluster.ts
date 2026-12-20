@@ -4,6 +4,7 @@ import type { CertificateServer, ChallengeStore } from './acme';
 import type { ConfigurationProblem } from './problem';
 import type { PortLookup } from './configuration';
 import type { TargetChange } from './proxy';
+import type { CrontabSection } from './crontab';
 
 /** how many front processes serve the ports: a number, or `auto` for as many as the cores allow */
 export type FrontProcesses = number | 'auto';
@@ -68,6 +69,8 @@ export interface ServerPlan {
   files: string[];
   /** of the content of the files */
   filesFingerprint?: string;
+  /** of the servers, watched with the files while a configuration is refused, as one of them can be what is wrong */
+  crontabFiles: string[];
   settings: PrimarySettings;
 }
 
@@ -79,6 +82,8 @@ export interface LoadReport {
   targets: string[];
   /** the `acme` servers */
   certificates: CertificateServer[];
+  /** of the servers with a crontab file */
+  crontabs: CrontabSection[];
 }
 
 /** what the primary sends to a front */
@@ -282,6 +287,8 @@ export interface FrontSetOptions {
   onStale: () => void;
   /** the servers would run on another number of fronts now */
   onRecount: () => void;
+  /** the fronts said what their servers are, whose crontab entries can be others */
+  onCrontabs: () => void;
 }
 
 /** a set of fronts as the manager of them sees it */
@@ -290,6 +297,8 @@ export interface ManagedSet {
   stop: (message: PrimaryMessage, timeout: number) => Promise<void>;
   reload: () => void;
   isEmpty: () => boolean;
+  /** of the servers of the fronts, as they said last */
+  getCrontabs: () => CrontabSection[];
 }
 
 export interface ClusterOptions {

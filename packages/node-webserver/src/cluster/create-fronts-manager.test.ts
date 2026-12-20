@@ -2,7 +2,7 @@ import createFrontsManager from './create-fronts-manager';
 import createMockLogger from '../observability/mock-logger.test-helper';
 import { createPlan } from './server-plan.test-helper';
 import { FRONT_STOP_MARGIN, RELOAD_DEBOUNCE } from '../constants';
-import type { ServerPlan } from '../types';
+import type { CrontabSection, FrontSetOptions, ServerPlan } from '../types';
 
 const settle = async () => {
   for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
@@ -22,7 +22,9 @@ describe('createFrontsManager', () => {
     stop: jest.fn(async () => undefined),
     reload: jest.fn(),
     isEmpty: jest.fn(() => false),
+    getCrontabs: jest.fn((): CrontabSection[] => []),
   });
+  const install = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -34,7 +36,7 @@ describe('createFrontsManager', () => {
 
   const create = (options: Partial<Parameters<typeof createFrontsManager>[0]> = {}) => {
     const sets: Array<ReturnType<typeof createSet>> = [];
-    const events: Array<{ onStale: () => void; onRecount: () => void }> = [];
+    const events: Array<Pick<FrontSetOptions, 'onStale' | 'onRecount' | 'onCrontabs'>> = [];
     const prepared: Array<ReturnType<typeof createSet>> = [];
     const watch = jest.fn((_files: string[], onChange: () => void) => {
       changeFile = onChange;
@@ -54,6 +56,7 @@ describe('createFrontsManager', () => {
       fingerprint: () => files,
       restart,
       onLost,
+      install,
       ...options,
     });
     return { manager, sets, events, prepared, watch };
@@ -64,6 +67,57 @@ describe('createFrontsManager', () => {
     await created.manager.start(plan);
     return created;
   };
+
+  it('installs the crontabs of the set that serves once it does, and what its fronts say after', async () => {
+    const section = { server: 'a.localhost (http)', lines: ['@daily true'] };
+    const { manager, sets, events, prepared } = create();
+    const first = createSet();
+    first.getCrontabs.mockReturnValue([section]);
+    prepared.push(first);
+    const starting = manager.start(createPlan());
+
+    events[0].onCrontabs();
+    expect(install).not.toHaveBeenCalled();
+    await starting;
+    expect(install).toHaveBeenLastCalledWith([section]);
+
+    first.getCrontabs.mockReturnValue([]);
+    events[0].onCrontabs();
+
+    expect(sets).toHaveLength(1);
+    expect(install).toHaveBeenCalledTimes(2);
+    expect(install).toHaveBeenLastCalledWith([]);
+  });
+
+  it('installs nothing of a set of fronts that does not start', async () => {
+    const { manager, events, prepared } = await started();
+    files = 'b';
+    install.mockClear();
+    const next = createSet();
+    next.start.mockImplementation(async () => {
+      events[1].onCrontabs();
+      throw new Error('port in use');
+    });
+    prepared.push(next);
+
+    manager.reload();
+    await settle();
+
+    expect(events).toHaveLength(2);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it('watches the crontab files of a refused configuration too', async () => {
+    requestPlan.mockResolvedValue(
+      createPlan({ problems: [{ severity: 'error', setting: 'crontab', message: 'is not a file' }], crontabFiles: ['jobs.crontab'] })
+    );
+    const { manager, watch } = await started();
+
+    manager.check();
+    await settle();
+
+    expect(watch).toHaveBeenLastCalledWith(['configuration.js', 'jobs.crontab'], expect.any(Function));
+  });
 
   it('loads the servers of every set of fronts again when asked, also of the one that starts', async () => {
     const { manager, sets } = create();

@@ -1,4 +1,5 @@
 import { dirname } from 'path';
+import { removeCrontab } from '@koeroesi86/node-webserver';
 import { USAGE } from '../constants';
 import getServiceScriptPath from './get-service-script-path';
 import installService from './install-service';
@@ -44,7 +45,9 @@ const manageService = async (args: string[], environment: string | undefined = p
   const definition = createDefinition(resolveConfigurationPath(config, environment), user);
 
   if (action === 'add') return installService(definition);
-  return removeService(definition);
+  await removeService(definition);
+  // a server that was not stopped by the removal, as one that crashed, leaves its jobs in the crontab
+  await removeCrontab(definition.configPath, definition.user);
 };
 
 export default manageService;

@@ -33,7 +33,7 @@ sudo npx nws-cli service add --config </path/to/config>
 sudo npx nws-cli service remove --config </path/to/config>
 ```
 
-`service add` installs, enables and starts the service, `service remove` stops and removes it. Without an action `nws-cli service` prints the usage. It needs:
+`service add` installs, enables and starts the service, `service remove` stops and removes it, with the [crontab entries](../node-webserver/README.md#crontab) of its servers. Without an action `nws-cli service` prints the usage. It needs:
 
 * Linux with systemd, macOS with launchd, or Windows with Task Scheduler. Nothing is compiled on install: the service definition is generated and loaded with `systemctl` / `launchctl` / `schtasks`.
 * Root (`sudo`), or an administrator on Windows, to install or remove a system service, not with `--user`. Without it the command fails and says so.

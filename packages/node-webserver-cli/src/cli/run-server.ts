@@ -15,7 +15,7 @@ const runServer = async (configPath: string, check: boolean): Promise<void> => {
     return;
   }
 
-  const problems = checkConfiguration(configuration);
+  const problems = checkConfiguration(configuration, configPath);
   const failed = problems.some(({ severity }) => severity === 'error');
 
   if (problems.length) console.error(formatProblems(problems));

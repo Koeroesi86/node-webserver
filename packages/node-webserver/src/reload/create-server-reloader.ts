@@ -8,7 +8,8 @@ import getWatchedFiles from './get-watched-files';
 import { setupVirtualHosts } from '../routing';
 import watchFiles from './watch-files';
 
-type InstanceLoader = (previous: LoadedInstance[]) => LoadedInstance[];
+/** `want` takes files to watch beyond the ones of the servers that are loaded, also when the load fails */
+type InstanceLoader = (previous: LoadedInstance[], want: (files: string[]) => void) => LoadedInstance[];
 
 interface ServerReloader {
   getLoaded: () => LoadedInstance[];
@@ -38,6 +39,10 @@ const createServerReloader = (
   /** started and not serving yet */
   const preparing = new Set<LoadedInstance>();
   let stopWatching = () => {};
+  let wanted: string[] = [];
+  const want = (files: string[]) => {
+    wanted = files;
+  };
 
   const apply = (next: LoadedInstance[]) => {
     const added = next.filter((instance) => !loaded.includes(instance));
@@ -63,7 +68,7 @@ const createServerReloader = (
   };
 
   const prepare = (): PreparedServers => {
-    const instances = loadInstances(loaded);
+    const instances = loadInstances(loaded, want);
     const started = instances.filter((instance) => !loaded.includes(instance));
     started.forEach((instance) => preparing.add(instance));
     const settle = () => started.forEach((instance) => preparing.delete(instance));
@@ -82,7 +87,7 @@ const createServerReloader = (
     };
   };
 
-  const watched = () => getWatchedFiles(servers, loaded, configuration.unknownHostPage);
+  const watched = () => [...getWatchedFiles(servers, loaded, configuration.unknownHostPage), ...wanted];
 
   const watch = () => {
     const stopPrevious = stopWatching;
@@ -102,7 +107,7 @@ const createServerReloader = (
     if (watchServers) watch();
   };
 
-  apply(loadInstances([]));
+  apply(loadInstances([], want));
   const httpHandler: RequestHandler = (request, response, next) => hosts.http(request, response, next);
   const httpsHandler: RequestHandler = (request, response, next) => hosts.https(request, response, next);
 

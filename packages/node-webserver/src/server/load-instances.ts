@@ -7,6 +7,7 @@ import { FrontCountError, getFrontCount, splitServerLimits } from '../cluster';
 import { reportProblems } from '../problems';
 import { setupSecureContexts } from '../tls';
 import { validateServers } from '../configuration';
+import { readCrontabLines, resolveCrontabFile } from '../crontab';
 import type { LambdaStats } from '@koeroesi86/node-lambda-invoke';
 import type { WorkerBudget } from '@koeroesi86/node-worker-express';
 import type { CompressionBudget, Configuration, FrontShare, LoadedInstance, Logger, ServerConfig, SharedApps, SharedTargets } from '../types';
@@ -27,14 +28,24 @@ const findEntryFiles = (instance: ServerConfig) => {
   }
 };
 
-const withFingerprint = (candidate: Omit<Candidate, 'fingerprint' | 'runtime'>): Candidate => ({
-  ...candidate,
-  runtime: {},
-  fingerprint: readFingerprint(candidate.files),
-});
+/** the lines of the crontab file that are installed, none for a file that cannot be read, which the check of the servers reports */
+const readCrontab = ({ crontab }: ServerConfig) => {
+  try {
+    return typeof crontab === 'string' ? readCrontabLines(crontab).filter((line) => line.trim()) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const withFingerprint = (candidate: Omit<Candidate, 'fingerprint' | 'runtime' | 'crontab'>): Candidate => {
+  const { crontab } = candidate.instance;
+  const files = typeof crontab === 'string' ? [...candidate.files, crontab] : candidate.files;
+
+  return { ...candidate, files, runtime: {}, crontab: readCrontab(candidate.instance), fingerprint: readFingerprint(files) };
+};
 
 /** the server of the entry as it is now: the one that runs when its files did not change, otherwise the definition loaded again, or nothing when its file is gone */
-const findCandidate = (source: Configuration['servers'][number], previous: LoadedInstance[]): Candidate[] => {
+const findCandidate = (source: Configuration['servers'][number], previous: LoadedInstance[], configurationFile?: string): Candidate[] => {
   const running = previous.find((loaded) => loaded.source === source);
 
   if (running && readFingerprint(running.files) === running.fingerprint) {
@@ -43,7 +54,7 @@ const findCandidate = (source: Configuration['servers'][number], previous: Loade
 
   // a definition in the configuration itself stays as it is, only its workers and lambdas can change
   if (typeof source !== 'string') {
-    return [withFingerprint({ source, instance: applyAcmeFiles(source), files: findEntryFiles(source) })];
+    return [withFingerprint({ source, instance: resolveCrontabFile(applyAcmeFiles(source), source, configurationFile), files: findEntryFiles(source) })];
   }
 
   const loaded = loadInstanceModule(source);
@@ -55,7 +66,7 @@ const findCandidate = (source: Configuration['servers'][number], previous: Loade
   // the module as it is given, as it can be reached through a link
   const files = Array.from(new Set([path.resolve(source), ...loaded.files, ...findEntryFiles(loaded.instance)]));
 
-  return [withFingerprint({ source, instance: applyAcmeFiles(loaded.instance), files })];
+  return [withFingerprint({ source, instance: resolveCrontabFile(applyAcmeFiles(loaded.instance), source), files })];
 };
 
 interface Shared {
@@ -69,6 +80,10 @@ interface Shared {
   sharedTargets?: SharedTargets;
   /** set in a front process: the applications of the `child` servers, which the primary runs */
   sharedApps?: SharedApps;
+  /** the file the configuration was loaded from, which the paths of its own servers start at */
+  configurationFile?: string;
+  /** told the crontab files of the servers before they are checked, to watch also the ones that are refused */
+  want?: (files: string[]) => void;
 }
 
 const start = (candidate: Candidate, previous: LoadedInstance[], logger: Logger, shared: Shared): LoadedInstance => ({
@@ -102,7 +117,8 @@ const check = (candidates: Candidate[], logger: Logger, { configuration = {}, fr
  * this throws, and the servers of `previous` are left as they are.
  */
 const loadInstances = (servers: Configuration['servers'], previous: LoadedInstance[], logger: Logger, shared: Shared = {}): LoadedInstance[] => {
-  const candidates = servers.flatMap((source) => findCandidate(source, previous));
+  const candidates = servers.flatMap((source) => findCandidate(source, previous, shared.configurationFile));
+  shared.want?.(candidates.flatMap(({ instance: { crontab } }) => (typeof crontab === 'string' ? [crontab] : [])));
   check(candidates, logger, shared);
   // the certificates are read again for every server, the running ones too, as they are renewed without the definition changing
   setupSecureContexts(candidates);

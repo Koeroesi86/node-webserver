@@ -13,7 +13,7 @@ describe('startFront', () => {
   const logger = createMockLogger();
   const signals = { on: jest.fn(), once: jest.fn(), off: jest.fn(), detach: jest.fn(), receive: jest.fn() };
   const prepared = { instances: [], commit: jest.fn(), discard: jest.fn() };
-  const report = { files: ['a.js'], fingerprint: 'running', targets: [], certificates: [] };
+  const report = { files: ['a.js'], fingerprint: 'running', targets: [], certificates: [], crontabs: [] };
   const running = { stop: jest.fn(async () => undefined), removeProcessHooks: jest.fn(), prepare: jest.fn(() => prepared), report: () => report };
   const configuration = { portHttp: 80 };
   const release = { configuration: fingerprintConfiguration(configuration), version: readServerVersion() };

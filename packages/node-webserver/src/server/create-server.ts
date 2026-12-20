@@ -16,6 +16,7 @@ import { createServerReloader, getLoadFingerprint } from '../reload';
 import { reportProblems } from '../problems';
 import { getTargetKey } from '../proxy';
 import { createServerStop, setupProcessHooks } from '../lifecycle';
+import { getDate } from '../utils';
 import loadInstances from './load-instances';
 import type { AcmeChallenges, Configuration, FrontShare, LoadReport, Logger, PreparedServers, SharedApps, SharedTargets, SignalSource } from '../types';
 
@@ -39,6 +40,8 @@ export interface ServerOptions {
   sharedApps?: SharedApps;
   /** set in a front process: the processes of all fronts by their number, none with one front */
   listFronts?: () => Record<string, number>;
+  /** the file the configuration was loaded from, which the paths of its own servers start at */
+  configurationFile?: string;
 }
 
 export interface RunningServer {
@@ -58,7 +61,18 @@ export interface RunningServer {
 const createServer = async (
   configuration: Partial<Configuration>,
   logger?: Logger,
-  { processHooks = true, front, signals, stoppable = false, requestReload, sharedTargets, acmeChallenges, sharedApps, listFronts }: ServerOptions = {}
+  {
+    processHooks = true,
+    front,
+    signals,
+    stoppable = false,
+    requestReload,
+    sharedTargets,
+    acmeChallenges,
+    sharedApps,
+    listFronts,
+    configurationFile,
+  }: ServerOptions = {}
 ): Promise<RunningServer> => {
   // one set for each call, so that a second server in the process does not share the middlewares of the first
   const httpApp = express();
@@ -89,7 +103,18 @@ const createServer = async (
     servers,
     configuration,
     watchServers && !requestReload,
-    (previous) => loadInstances(servers, previous, log, { workerBudget, lambdaStats, compressionBudget, configuration, front, sharedTargets, sharedApps }),
+    (previous, want) =>
+      loadInstances(servers, previous, log, {
+        workerBudget,
+        lambdaStats,
+        compressionBudget,
+        configuration,
+        front,
+        sharedTargets,
+        sharedApps,
+        configurationFile,
+        want,
+      }),
     log
   );
   const { watch } = reloader;
@@ -145,6 +170,10 @@ const createServer = async (
     hooks.removeWorkerBudget();
   });
   if (watchServers && !requestReload) watch();
+  // the primary installs the crontabs, which a server of one process has none of
+  if (!front && reloader.getLoaded().some(({ instance }) => instance.crontab !== undefined)) {
+    log.warning(`[${getDate()}] A server has a crontab, which is only installed by startCluster.`);
+  }
 
   const report = (servers?: PreparedServers) => ({
     files: reloader.getWatchedFiles(),
@@ -154,6 +183,9 @@ const createServer = async (
       .getLoaded()
       .filter(({ instance }) => instance.acme)
       .map(({ instance: { hostname, protocol, key, cert, acme } }) => ({ hostname, protocol, key, cert, acme })),
+    crontabs: reloader
+      .getLoaded()
+      .flatMap(({ instance: { hostname, protocol }, crontab }) => (crontab ? [{ server: `${hostname} (${protocol})`, lines: crontab }] : [])),
   });
 
   return {

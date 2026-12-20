@@ -31,7 +31,7 @@ const startFront = async (
   front: FrontProcess,
   configuration: Partial<Configuration>,
   logger: Logger,
-  { processHooks = true }: ClusterOptions
+  { processHooks = true, configurationFile }: ClusterOptions
 ): Promise<Cluster> => {
   const signals = processHooks ? createMergedSignals() : undefined;
   let running: RunningServer | undefined;
@@ -112,6 +112,7 @@ const startFront = async (
     acmeChallenges: challenges,
     sharedApps: apps,
     listFronts: metrics.getProcesses,
+    configurationFile,
   }).catch(fail);
   process.off('uncaughtException', fail);
   rounds = createFrontReload(running, send, logger);

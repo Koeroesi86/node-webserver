@@ -105,8 +105,8 @@ const createFrontSupervisor = ({ count, release, fork, logger, onStale, listener
     resolve();
   };
 
-  const serve = (slot: Slot, { release: found, files, fingerprint, targets, certificates }: Extract<FrontMessage, { nodeWebserver: 'ready' }>) => {
-    const report = { files, fingerprint, targets, certificates };
+  const serve = (slot: Slot, { release: found, files, fingerprint, targets, certificates, crontabs }: Extract<FrontMessage, { nodeWebserver: 'ready' }>) => {
+    const report = { files, fingerprint, targets, certificates, crontabs };
     logger.system(`[${getDate()}] ${name(slot)} is serving`);
     slot.member?.serves(report);
     listener.serving(slot.index, report);
