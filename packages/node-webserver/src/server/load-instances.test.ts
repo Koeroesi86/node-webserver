@@ -10,6 +10,11 @@ import type { ServerConfig } from '../types';
 // a server starts processes, a handler that remembers whether it was stopped is enough here
 // the files of the certificates are no real ones here, an empty context stands in for theirs
 jest.mock('../problems/find-certificate-problems', () => ({ __esModule: true, default: () => [] }));
+// a crontab is a problem on Windows, where the tests also run: they are about the files it loads
+jest.mock('../problems/find-crontab-problems', () => {
+  const actual = jest.requireActual('../problems/find-crontab-problems');
+  return { __esModule: true, default: (server: object, name: string) => actual.default(server, name, 'linux') };
+});
 jest.mock('./create-instance-handler', () => ({ __esModule: true, default: jest.fn(() => ({ handler: jest.fn(), close: jest.fn() })) }));
 
 describe('loadInstances', () => {

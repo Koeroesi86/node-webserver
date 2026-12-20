@@ -1,10 +1,4 @@
-/** what one of the five time fields of a job can hold */
-export interface CronField {
-  min: number;
-  max: number;
-  /** names that stand for the numbers from `min` on */
-  names?: string[];
-}
+import type { CronField } from '../types';
 
 const toNumber = (value: string, { min, names = [] }: CronField): number => {
   if (/^\d+$/.test(value)) return Number(value);
