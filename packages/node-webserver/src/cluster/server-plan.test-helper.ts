@@ -8,6 +8,7 @@ export const createPlan = (change: Partial<ServerPlan> = {}): ServerPlan => ({
   release: { configuration: 'a', version: '1.0.0' },
   files: ['configuration.js'],
   filesFingerprint: 'a',
+  crontabFiles: [],
   settings: { reloadOnSighup: false, shutdownTimeout: 100, watchServers: true },
   ...change,
 });

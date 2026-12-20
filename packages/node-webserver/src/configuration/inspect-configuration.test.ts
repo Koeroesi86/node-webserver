@@ -13,6 +13,6 @@ describe('inspectConfiguration', () => {
   });
 
   it.each([[2 as const], ['auto' as const]])('has nothing against a child server with frontProcesses %s', (frontProcesses) => {
-    expect(inspectConfiguration({ frontProcesses, servers })).toEqual({ problems: [], frontCount: expect.any(Number) });
+    expect(inspectConfiguration({ frontProcesses, servers })).toEqual({ problems: [], frontCount: expect.any(Number), crontabFiles: [] });
   });
 });

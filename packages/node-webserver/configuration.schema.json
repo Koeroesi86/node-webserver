@@ -248,6 +248,11 @@
             "worker"
           ]
         },
+        "crontab": {
+          "description": "a file in crontab syntax, whose jobs are installed in the crontab of the user the server runs as",
+          "type": "string",
+          "minLength": 1
+        },
         "key": {
           "description": "the file of the private key, for https",
           "type": "string",

@@ -1,5 +1,6 @@
 import cluster from 'cluster';
 import os from 'os';
+import path from 'path';
 import startPrimary from './start-primary';
 import {
   connectLauncher,
@@ -10,6 +11,7 @@ import {
   readServerVersion,
   watchRelease,
 } from '../cluster';
+import { createCrontabInstaller } from '../crontab';
 import { getLauncherMode } from '../launcher';
 import { setupPrimaryHooks } from '../lifecycle';
 import { watchFiles } from '../reload';
@@ -26,6 +28,7 @@ jest.mock('../cluster', () => ({
   createAppRegistry: jest.fn(),
   watchRelease: jest.fn(),
 }));
+jest.mock('../crontab', () => ({ ...jest.requireActual('../crontab'), createCrontabInstaller: jest.fn() }));
 jest.mock('../launcher', () => ({ getLauncherMode: jest.fn() }));
 jest.mock('../lifecycle', () => ({ ...jest.requireActual('../lifecycle'), setupPrimaryHooks: jest.fn() }));
 
@@ -37,6 +40,7 @@ describe('startPrimary', () => {
   const unwatchRelease = jest.fn();
   const launcher = { signals: {} as never, serving: jest.fn(async () => undefined) };
   const removeHooks = jest.fn();
+  const crontab = { install: jest.fn(), remove: jest.fn() };
   const configuration = { frontProcesses: 2, servers: [], portHttp: 0, portHttps: 0, shutdownTimeout: 100 };
   const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform') ?? {};
   let exit: jest.SpyInstance;
@@ -55,6 +59,8 @@ describe('startPrimary', () => {
     jest.mocked(setupPrimaryHooks).mockReturnValue(removeHooks);
     jest.mocked(connectLauncher).mockReturnValue(launcher);
     jest.mocked(getLauncherMode).mockReturnValue(undefined);
+    crontab.remove.mockResolvedValue(undefined);
+    jest.mocked(createCrontabInstaller).mockReturnValue(crontab);
   });
 
   afterEach(() => {
@@ -86,6 +92,25 @@ describe('startPrimary', () => {
     expect(running).toMatchObject({ role: 'primary', frontCount: 3, removeProcessHooks: removeHooks });
   });
 
+  it('installs the crontabs under the name of the configuration file, and takes them out when it is stopped', async () => {
+    const running = await startPrimary(configuration, logger, { configurationFile: '/srv/configuration.js' });
+    expect(createCrontabInstaller).toHaveBeenCalledWith({ id: path.resolve('/srv/configuration.js'), logger });
+    expect(options().install).toBe(crontab.install);
+    expect(crontab.remove).not.toHaveBeenCalled();
+
+    await running.stop();
+
+    expect(crontab.remove).toHaveBeenCalled();
+  });
+
+  it('leaves the crontab, which another run of the server can have installed, when the fronts do not start', async () => {
+    manager.start.mockRejectedValue(new Error('port in use'));
+
+    await expect(startPrimary(configuration, logger, {})).rejects.toThrow('port in use');
+
+    expect(crontab.remove).not.toHaveBeenCalled();
+  });
+
   it('says the number of fronts that serve now', async () => {
     const running = await startPrimary(configuration, logger, {});
     manager.getPlan.mockReturnValue({ frontCount: 4 });
@@ -95,7 +120,7 @@ describe('startPrimary', () => {
 
   it('makes the sets of fronts that watch the files of their servers', async () => {
     await startPrimary(configuration, logger, {});
-    const events = { onStale: jest.fn(), onRecount: jest.fn() };
+    const events = { onStale: jest.fn(), onRecount: jest.fn(), onCrontabs: jest.fn() };
 
     options().createSet({ frontCount: 2 } as never, events);
 

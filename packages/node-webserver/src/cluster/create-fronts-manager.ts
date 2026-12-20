@@ -1,5 +1,5 @@
 import { FRONT_STOP_MARGIN, RELOAD_DEBOUNCE } from '../constants';
-import type { Logger, ManagedSet, PrimaryMessage, ServerPlan } from '../types';
+import type { CrontabSection, FrontSetOptions, Logger, ManagedSet, PrimaryMessage, ServerPlan } from '../types';
 import { debounce, getDate } from '../utils';
 import decideChange from './decide-change';
 
@@ -7,7 +7,9 @@ interface ManagerOptions {
   logger: Logger;
   /** of the package the primary runs */
   version: string;
-  createSet: (plan: ServerPlan, events: { onStale: () => void; onRecount: () => void }) => ManagedSet;
+  createSet: (plan: ServerPlan, events: Pick<FrontSetOptions, 'onStale' | 'onRecount' | 'onCrontabs'>) => ManagedSet;
+  /** installs the crontab entries of the servers that serve */
+  install: (crontabs: CrontabSection[]) => unknown;
   /** what a server of the configuration as it is now would be */
   requestPlan: () => Promise<ServerPlan>;
   /** calls `onChange` when one of the files of the configuration changes, and returns what stops it */
@@ -29,7 +31,7 @@ interface Running {
  * Runs the fronts of the server through the changes of its configuration: it starts a new set of fronts next to the one that serves, and stops the old one once the new one serves.
  * A set that does not start is dropped, and the old one goes on. What cannot be done side by side restarts the whole server.
  */
-const createFrontsManager = ({ logger, version, createSet, requestPlan, watch, fingerprint, restart, onLost }: ManagerOptions) => {
+const createFrontsManager = ({ logger, version, createSet, requestPlan, watch, fingerprint, restart, onLost, install }: ManagerOptions) => {
   /** every set that has processes: the one that serves, the one that starts and the ones that still stop */
   const sets = new Set<ManagedSet>();
   let running: Running | undefined;
@@ -46,6 +48,8 @@ const createFrontsManager = ({ logger, version, createSet, requestPlan, watch, f
     const set: ManagedSet = createSet(plan, {
       onStale: () => void (running?.set === set && change(true)),
       onRecount: () => void (running?.set === set && change()),
+      // the ones of a set that does not serve yet, or no longer, are not installed
+      onCrontabs: () => void (running?.set === set && install(set.getCrontabs())),
     });
     sets.add(set);
     return set;
@@ -69,6 +73,7 @@ const createFrontsManager = ({ logger, version, createSet, requestPlan, watch, f
 
   const serve = (set: ManagedSet, plan: ServerPlan) => {
     running = { set, plan };
+    install(set.getCrontabs());
     rewatch(plan.files);
     // the files can have changed while the fronts started
     if (plan.filesFingerprint !== undefined && fingerprint(plan.files) !== plan.filesFingerprint) void change();
@@ -126,7 +131,7 @@ const createFrontsManager = ({ logger, version, createSet, requestPlan, watch, f
         `[${getDate()}] The configuration was not applied, the running fronts are kept: ${problems.map((parts) => parts.filter(Boolean).join(' ')).join('; ')}`
       );
       // a file it loads now can be the one to fix
-      rewatch(Array.from(new Set([...previous.plan.files, ...plan.files])));
+      rewatch(Array.from(new Set([...previous.plan.files, ...plan.files, ...plan.crontabFiles])));
     }
 
     return false;

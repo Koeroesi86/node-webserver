@@ -10,3 +10,4 @@ export * from './configuration';
 export * from './instance';
 export * from './log-file';
 export * from './problem';
+export * from './crontab';

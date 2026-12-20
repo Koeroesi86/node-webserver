@@ -6,7 +6,7 @@ const settle = () => new Promise(process.nextTick);
 
 describe('createAppRegistry', () => {
   const logger = createMockLogger();
-  const report = { targets: [], certificates: [] };
+  const report = { targets: [], certificates: [], crontabs: [] };
   const run = { nodeWebserver: 'app-start' as const, key: 'a', hostname: 'a.localhost', command: 'node', args: ['app.js', '4000'] };
   const claim = { nodeWebserver: 'app-claim' as const, key: 'a' };
   const release = { nodeWebserver: 'app-release' as const, key: 'a' };

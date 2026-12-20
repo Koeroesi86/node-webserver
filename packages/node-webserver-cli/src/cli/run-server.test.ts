@@ -55,7 +55,7 @@ describe('runServer', () => {
 
     await runServer(configPath, true);
 
-    expect(checkConfiguration).toHaveBeenCalledWith(require(configPath));
+    expect(checkConfiguration).toHaveBeenCalledWith(require(configPath), configPath);
     expect(startCluster).not.toHaveBeenCalled();
     expect(startLauncher).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(`${configPath} is valid.`);

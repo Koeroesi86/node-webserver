@@ -622,7 +622,7 @@ There is no old server to go back to then, so a server that does not start after
 **The launcher** is the process of `nws-cli`: it runs the command again as the server, starts it again when the server asks for that, passes `SIGINT`, `SIGTERM` and `SIGHUP` on, and otherwise ends the way the server ended, so a stop or a crash is
 what it was without it. The command of an installed service stays the same. When the launcher is gone, the server and everything it started exit. Without a launcher (`startCluster` of a program) the changes that need a restart are logged and not
 applied. The launcher itself is updated by a restart of the service only. `startServer` is never restarted. It is a small process: the package loads the server when
-it is used (`startServer`, `startCluster`, `checkConfiguration`), which the launcher never does. On Linux with Node 24.21 and no servers it measured 24 MB of proportional set size, next to 20 MB for an idle Node process with a child.
+it is used (`startServer`, `startCluster`, `checkConfiguration`, `removeCrontab`), which the launcher never does. On Linux with Node 24.21 and no servers it measured 24 MB of proportional set size, next to 20 MB for an idle Node process with a child.
 
 Only the files are watched: a change of an environment variable that the configuration reads is not seen until something else changes it or the server is restarted, and the server keeps the environment it was started with.
 
@@ -644,7 +644,7 @@ another dependency alone is not seen. A `startCluster` of a program is told apar
 ### Checking the configuration
 
 The configuration is checked against `configuration.schema.json` of the package, and against what a schema cannot say, when the server starts and again on every reload, and the check can be run alone, without
-listening or starting a worker, a lambda or a process: `nws-cli --config <path> --check` (or `checkConfiguration(configuration)` and `formatProblems(problems)` of this package, which return and write the problems).
+listening or starting a worker, a lambda or a process: `nws-cli --config <path> --check` (or `checkConfiguration(configuration, configurationFile)`, where the second argument is what relative `crontab` paths start at, and `formatProblems(problems)` of this package, which return and write the problems).
 It prints every problem with its server (the host name, and the file when the server comes from one) and its setting, and exits with 1 when there is an error, 0 otherwise (warnings are printed). It loads the server files, which runs them.
 
 - the settings: a key that is not a setting (a typo such as `proxyOption`), a value of the wrong type or range, a missing required one (`options` of a `worker` server, `proxyOptions` of a `proxy` server, `childOptions`, `proxyOptions` and `serverOptions` of a `child` server)
@@ -653,11 +653,38 @@ It prints every problem with its server (the host name, and the file when the se
 - the routes: `pattern` has to be a regular expression with its `flags`
 - the servers together: a host name served twice over the same protocol is an error, a host that is the `statsDomain` is a warning, and `portHttp` and `portHttps` cannot be the same
 - `frontProcesses` above what the machine runs
+- a [`crontab`](#crontab) has to exist and hold lines cron takes, and cannot be used on Windows
 - a `proxy` server has either a `target` that is a URL or a `dynamic` one with a token, a `child` server with arguments needs `%PORT%` in them unless `proxyOptions.port` is set, and a lambda server needs a `lambda` or `routes`
 
 An error stops the start, with all the problems in the message, and on a reload it is what is logged while the running servers are kept. A server file that does not exist is a warning, as a reload leaves it out.
 The schema is also for editors: `"$schema": "./node_modules/@koeroesi86/node-webserver/configuration.schema.json"` in a JSON configuration or server file gives completion and the same checks. Settings that take a function
 (`onStdout`, `limitPerPath`, `args` as a function) have no JSON form, and are checked to be a function only.
+
+### Crontab
+
+A server can name a file in the syntax of crontab whose jobs belong to it. The server writes them into the crontab of the user it runs as, and cron runs them: the server has no timers of its own.
+
+```js
+module.exports = { hostname: 'shop.example.com', protocol: 'https', crontab: './shop.crontab' /* and the rest of the server */ };
+```
+
+A relative path starts at the folder of the server file, or of the configuration file for a server written there. The jobs of all servers go into one block, named after the configuration file (the script, for `startCluster` without `configurationFile`):
+
+```
+# BEGIN node-webserver /srv/configuration.js
+# shop.example.com (https)
+*/5 * * * * curl -fsS https://shop.example.com/tasks/cleanup
+# END node-webserver /srv/configuration.js
+```
+
+- Only that block is written, with `crontab -l` and `crontab -`. The other entries stay as they are, and nothing is written when the crontab cannot be read. It is not locked: an edit by hand at the same moment can be lost.
+- The block is written once the servers serve. A change of a crontab file, or of the `crontab` of a server, is applied like any [reload](#reloading-the-servers) and [change of the configuration](#changes-of-the-configuration), which also watch those files.
+- A stop of the server and `service remove` take the block out. A restart through the launcher keeps it, and so does a start that fails. A process that is killed cannot take it out: the next start replaces it, or `removeCrontab(configurationFile, user)` of this package removes it.
+- A line is blank, a comment, or a job: five fields (or `@reboot`, `@daily` and the like) and a command. Lines that set a variable (`PATH=`, `MAILTO=`) are refused, as they would apply to the entries of others that follow. Set them in the command.
+- A file that is missing or has a line that is refused is a [problem](#checking-the-configuration) of its server.
+- **The jobs run with the rights of the user of the server, root for a service without `serviceUser`.** Whoever can write a crontab file can run commands as that user.
+- cron starts jobs with its own `PATH` and environment, not those of the server, and reads `%` in a command as a new line (write `\%`).
+- It needs the `crontab` command, on Linux or macOS. On Windows a `crontab` is a problem of the server. `startServer` installs none and warns, only `startCluster` and `nws-cli` do.
 
 ### Stopping the server
 

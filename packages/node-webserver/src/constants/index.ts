@@ -132,3 +132,21 @@ export const LAUNCHER_ENV = 'NODE_WEBSERVER_LAUNCHER';
 
 /** how long the process that loads a changed configuration may take before it is given up on, in milliseconds */
 export const PLAN_TIMEOUT = 30000;
+
+/** the five time fields of a job of a crontab */
+export const CRONTAB_FIELDS = [
+  { label: 'minute', min: 0, max: 59 },
+  { label: 'hour', min: 0, max: 23 },
+  { label: 'day of month', min: 1, max: 31 },
+  { label: 'month', min: 1, max: 12, names: ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] },
+  { label: 'day of week', min: 0, max: 7, names: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] },
+];
+
+/** what a job can start with instead of the five fields */
+export const CRONTAB_NICKNAMES = ['@reboot', '@yearly', '@annually', '@monthly', '@weekly', '@daily', '@midnight', '@hourly'];
+
+/** the lines a server marks its block of the crontab with */
+export const CRONTAB_MARKER = /^#\s*(BEGIN|END) node-webserver\b/;
+
+/** how long the `crontab` command may take, in milliseconds, as it can wait for a permission to be given */
+export const CRONTAB_TIMEOUT = 10000;

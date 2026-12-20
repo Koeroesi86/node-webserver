@@ -17,7 +17,7 @@ const createServerPlan = (configuration: Partial<Configuration>, configurationFi
   const files = configurationFile ? getConfigurationFiles(configurationFile) : [];
 
   return {
-    ...inspectConfiguration(configuration),
+    ...inspectConfiguration(configuration, configurationFile),
     balanced: platform === 'win32' || getRequestedFronts(hydrated) > 1,
     release: { configuration: fingerprintConfiguration(configuration), version: readServerVersion() },
     files,

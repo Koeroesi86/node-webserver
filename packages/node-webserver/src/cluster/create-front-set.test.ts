@@ -10,13 +10,14 @@ describe('createFrontSet', () => {
   const watch = jest.fn(() => () => {});
   const onStale = jest.fn();
   const onRecount = jest.fn();
+  const onCrontabs = jest.fn();
 
   beforeEach(() => jest.clearAllMocks());
 
   const create = (change: Parameters<typeof createPlan>[0] = {}, extra: Partial<FrontSetOptions> = {}) => {
     const { fork, fronts } = createFakeFork();
     const plan = createPlan(change);
-    return { fronts, set: createFrontSet({ plan, fork, logger, services: createTargetRegistry(logger), watch, onStale, onRecount, ...extra }) };
+    return { fronts, set: createFrontSet({ plan, fork, logger, services: createTargetRegistry(logger), watch, onStale, onRecount, onCrontabs, ...extra }) };
   };
   const ready = {
     nodeWebserver: 'ready' as const,
@@ -25,6 +26,7 @@ describe('createFrontSet', () => {
     fingerprint: 'a',
     targets: [],
     certificates: [],
+    crontabs: [],
   };
   const started = async (change: Parameters<typeof createPlan>[0] = {}) => {
     const created = create(change);
@@ -42,6 +44,18 @@ describe('createFrontSet', () => {
     expect(fronts).toHaveLength(2);
     expect(watch).toHaveBeenCalled();
     expect(fronts.map(({ sent }) => sent)).toEqual([[{ nodeWebserver: 'prepare', round: 1 }], [{ nodeWebserver: 'prepare', round: 1 }]]);
+  });
+
+  it('keeps the crontabs that its fronts said last, and tells of them', async () => {
+    const section = { server: 'a.localhost (http)', lines: ['@daily true'] };
+    const { set, fronts } = await started();
+    expect(set.getCrontabs()).toEqual([]);
+    onCrontabs.mockClear();
+
+    fronts[0].say({ nodeWebserver: 'files', files: [], targets: [], certificates: [], crontabs: [section] });
+
+    expect(set.getCrontabs()).toEqual([section]);
+    expect(onCrontabs).toHaveBeenCalledTimes(1);
   });
 
   it('watches no file for a configuration that does not ask for it', async () => {

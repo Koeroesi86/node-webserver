@@ -5,6 +5,12 @@ import manageService from './manage-service';
 
 const installService = jest.fn();
 const removeService = jest.fn();
+const removeCrontab = jest.fn();
+
+jest.mock('@koeroesi86/node-webserver', () => ({
+  ...jest.requireActual('@koeroesi86/node-webserver'),
+  removeCrontab: (...args: unknown[]) => removeCrontab(...args),
+}));
 
 jest.mock('./install-service', () => ({ __esModule: true, default: (...args: unknown[]) => installService(...args) }));
 jest.mock('./remove-service', () => ({ __esModule: true, default: (...args: unknown[]) => removeService(...args) }));
@@ -16,7 +22,7 @@ describe('manageService', () => {
   const writeConfiguration = (configuration: object) => writeFileSync(configPath, `module.exports = ${JSON.stringify(configuration)};`);
 
   beforeEach(() => {
-    [installService, removeService].forEach((mock) => mock.mockReset().mockResolvedValue(undefined));
+    [installService, removeService, removeCrontab].forEach((mock) => mock.mockReset().mockResolvedValue(undefined));
     folder = mkdtempSync(join(tmpdir(), 'manage-service-'));
     configPath = join(folder, 'configuration.js');
     writeConfiguration({ serviceName: 'nws', serviceDisplayName: 'Node webserver' });
@@ -66,6 +72,15 @@ describe('manageService', () => {
 
     expect(removeService).toHaveBeenCalledWith(expect.objectContaining({ name: 'nws' }));
     expect(installService).not.toHaveBeenCalled();
+  });
+
+  it('takes the jobs out of the crontab once the service is removed', async () => {
+    writeConfiguration({ serviceName: 'nws', serviceUser: 'www' });
+
+    await manageService(['remove'], configPath);
+
+    expect(removeCrontab).toHaveBeenCalledWith(configPath, 'www');
+    expect(removeService.mock.invocationCallOrder[0]).toBeLessThan(removeCrontab.mock.invocationCallOrder[0]);
   });
 
   it('rejects an action it does not know, without touching the service', async () => {

@@ -11,6 +11,12 @@ jest.mock('./configuration', () => {
   mockLoaded.push('configuration');
   return mockConfiguration;
 });
+const mockCrontab = { removeCrontab: jest.fn(async () => undefined) };
+
+jest.mock('./crontab', () => {
+  mockLoaded.push('crontab');
+  return mockCrontab;
+});
 jest.mock('./problems', () => {
   mockLoaded.push('problems');
   return mockProblems;
@@ -62,6 +68,13 @@ describe('the entry of the package', () => {
     expect(load().checkConfiguration({ portHttp: 1 })).toEqual(['problem']);
     expect(mockConfiguration.checkConfiguration).toHaveBeenCalledWith({ portHttp: 1 });
     expect(mockLoaded).toEqual(['configuration']);
+  });
+
+  it('takes the jobs of a configuration out of the crontab', async () => {
+    await load().removeCrontab('/srv/configuration.js', 'web');
+
+    expect(mockCrontab.removeCrontab).toHaveBeenCalledWith('/srv/configuration.js', 'web');
+    expect(mockLoaded).toEqual(['crontab']);
   });
 
   it('formats problems', () => {

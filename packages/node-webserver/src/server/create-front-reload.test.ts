@@ -20,6 +20,7 @@ describe('createFrontReload', () => {
         fingerprint: servers ? 'new' : 'running',
         targets: [],
         certificates: [],
+        crontabs: [],
       })),
     };
     return { reload: createFrontReload(server, send, logger), server, prepared };
@@ -43,7 +44,7 @@ describe('createFrontReload', () => {
     reload[how](1);
 
     expect(prepared[0][how]).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls).toEqual([[{ nodeWebserver: 'files', files: ['a.js'], targets: [], certificates: [] }]]);
+    expect(send.mock.calls).toEqual([[{ nodeWebserver: 'files', files: ['a.js'], targets: [], certificates: [], crontabs: [] }]]);
   });
 
   it('leaves the round it holds alone for another one', () => {
@@ -76,7 +77,7 @@ describe('createFrontReload', () => {
 
     expect(send.mock.calls).toEqual([
       [{ nodeWebserver: 'prepare-failed', round: 3, reason: 'broken' }],
-      [{ nodeWebserver: 'files', files: ['a.js'], targets: [], certificates: [] }],
+      [{ nodeWebserver: 'files', files: ['a.js'], targets: [], certificates: [], crontabs: [] }],
     ]);
     expect(logger.error).toHaveBeenCalled();
   });

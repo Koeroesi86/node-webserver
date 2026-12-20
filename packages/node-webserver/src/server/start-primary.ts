@@ -1,4 +1,5 @@
 import cluster from 'cluster';
+import path from 'path';
 import createServerPlan from './create-server-plan';
 import {
   connectLauncher,
@@ -13,6 +14,7 @@ import {
   requestPlan,
   watchRelease,
 } from '../cluster';
+import { createCrontabInstaller } from '../crontab';
 import { getLauncherMode } from '../launcher';
 import { setupPrimaryHooks } from '../lifecycle';
 import { reportProblems } from '../problems';
@@ -48,8 +50,11 @@ const startPrimary = async (
   const certificates = createPrimaryCertificates({ logger, reload: () => manager.reloadFronts() });
   // one for all the sets of fronts, so that new ones have what was registered with the ones they replace. The targets last, as a front starts once it has them.
   const services = createFrontServices([certificates.service, apps, createTargetRegistry(logger)]);
+  // the script stands for a program that does not say where its configuration is
+  const crontab = createCrontabInstaller({ id: path.resolve(configurationFile ?? process.argv[1]), logger });
   const manager = createFrontsManager({
     logger,
+    install: crontab.install,
     version: plan.release.version,
     createSet: (next, events) => createFrontSet({ plan: next, fork: forkFront, logger, services, watch: watchFiles, ...events }),
     requestPlan,
@@ -67,12 +72,14 @@ const startPrimary = async (
   });
   const settings = () => (manager.getPlan() ?? plan).settings;
   let unwatchRelease = () => {};
-  const stop = (message: PrimaryMessage, timeout: number) => {
+  const shutDown = (message: PrimaryMessage, timeout: number) => {
     unwatchRelease();
     certificates.stop();
     // the applications end after the fronts, which still have requests to answer with them
     return manager.stop(message, timeout).then(apps.stop);
   };
+  // the jobs go first, as they may call a server that stops. Not for a restart, or a start that failed: another run of the server can have the same block
+  const stop = (message: PrimaryMessage, timeout: number) => Promise.all([crontab.remove(), shutDown(message, timeout)]).then(() => undefined);
   const removeProcessHooks = setupPrimaryHooks(processHooks, {
     signals: launcher?.signals,
     settings,
@@ -83,7 +90,7 @@ const startPrimary = async (
 
   logger.system(`[${getDate()}] Starting the front processes: ${plan.frontCount}`);
   await manager.start(plan).catch(async (error) => {
-    await stop({ nodeWebserver: 'stop' }, FRONT_STOP_MARGIN);
+    await shutDown({ nodeWebserver: 'stop' }, FRONT_STOP_MARGIN);
     removeProcessHooks();
     logger.flush();
     throw error;

@@ -37,8 +37,8 @@ describe('createServerReloader', () => {
 
     reloader.reload();
 
-    expect(loadInstances).toHaveBeenNthCalledWith(1, []);
-    expect(loadInstances).toHaveBeenNthCalledWith(2, [loaded]);
+    expect(loadInstances).toHaveBeenNthCalledWith(1, [], expect.any(Function));
+    expect(loadInstances).toHaveBeenNthCalledWith(2, [loaded], expect.any(Function));
     expect(reloader.getLoaded()).toEqual([loaded]);
     expect(reloader.httpHandler).toBeInstanceOf(Function);
     expect(reloader.httpsHandler).toBeInstanceOf(Function);

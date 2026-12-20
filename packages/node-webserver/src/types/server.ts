@@ -55,6 +55,8 @@ export interface ServerConfig {
   redirectHttp?: boolean | RedirectOptions;
   /** for an `https` server: send `Strict-Transport-Security` with its responses. `true` uses the defaults. Off by default. */
   hsts?: boolean | HstsOptions;
+  /** a file in crontab syntax, whose jobs `startCluster` installs in the crontab of the user it runs as. A relative path starts at the folder of the file of the server. */
+  crontab?: string;
   options?: WorkerOptions;
   /** compress the responses of this server for the clients that accept it. Off by default. `true` uses the defaults, an object tunes them. */
   compression?: boolean | CompressionOptions;

@@ -10,6 +10,11 @@ import type { ServerConfig } from '../types';
 // a server starts processes, a handler that remembers whether it was stopped is enough here
 // the files of the certificates are no real ones here, an empty context stands in for theirs
 jest.mock('../problems/find-certificate-problems', () => ({ __esModule: true, default: () => [] }));
+// a crontab is a problem on Windows, where the tests also run: they are about the files it loads
+jest.mock('../problems/find-crontab-problems', () => {
+  const actual = jest.requireActual('../problems/find-crontab-problems');
+  return { __esModule: true, default: (server: object, name: string) => actual.default(server, name, 'linux') };
+});
 jest.mock('./create-instance-handler', () => ({ __esModule: true, default: jest.fn(() => ({ handler: jest.fn(), close: jest.fn() })) }));
 
 describe('loadInstances', () => {
@@ -34,6 +39,32 @@ describe('loadInstances', () => {
     return file;
   };
   const server = (name: string, hostname: string) => write(name, `module.exports = { hostname: '${hostname}', protocol: 'http' };`);
+
+  it('reads the crontab of a server next to its file, and loads it again when that changes', () => {
+    write('jobs.crontab', '# nightly\n\n@daily true\n');
+    const source = write('server.js', "module.exports = { hostname: 'a.localhost', protocol: 'http', crontab: './jobs.crontab' };");
+    const file = path.join(folder, 'jobs.crontab');
+
+    const first = loadInstances([source], [], createMockLogger());
+
+    expect(first[0].instance.crontab).toBe(file);
+    expect(first[0].crontab).toEqual(['# nightly', '@daily true']);
+    expect(first[0].files).toContain(file);
+    expect(loadInstances([source], first, createMockLogger())[0]).toBe(first[0]);
+
+    fs.writeFileSync(file, '@hourly true');
+
+    expect(loadInstances([source], first, createMockLogger())[0].crontab).toEqual(['@hourly true']);
+  });
+
+  it('starts the path of a server of the configuration at the folder of its file, and says which crontab files to watch also when they are refused', () => {
+    const want = jest.fn();
+    const servers: ServerConfig[] = [{ hostname: 'a.localhost', protocol: 'http', crontab: 'missing.crontab' }];
+
+    expect(() => loadInstances(servers, [], createMockLogger(), { want, configurationFile: path.join(folder, 'configuration.js') })).toThrow();
+
+    expect(want).toHaveBeenCalledWith([path.join(folder, 'missing.crontab')]);
+  });
 
   it('loads the servers of the files and the ones of the configuration', () => {
     const inline: ServerConfig = { hostname: 'inline.localhost', protocol: 'http' };
