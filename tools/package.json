@@ -12,10 +12,10 @@
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/k6": "^2.4.1",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "jest": "^30.5.2",
     "@koeroesi86/node-worker": "workspace:*",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "ts-jest": "^29.4.15",
     "typescript": "^6.0.3"
   }
