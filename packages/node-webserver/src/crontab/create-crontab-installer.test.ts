@@ -1,4 +1,7 @@
 import createCrontabInstaller from './create-crontab-installer';
+import createTaskInstaller from './create-task-installer';
+
+jest.mock('./create-task-installer', () => ({ __esModule: true, default: jest.fn(() => ({ install: jest.fn(), remove: jest.fn() })) }));
 
 describe('createCrontabInstaller', () => {
   const sections = [{ server: 'a.localhost (http)', lines: ['@daily true'] }];
@@ -79,9 +82,10 @@ describe('createCrontabInstaller', () => {
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('was not updated'), expect.any(Error));
   });
 
-  it('does nothing on Windows', async () => {
+  it('hands the jobs to the Task Scheduler on Windows, and leaves the crontab alone', async () => {
     await create('win32').install(sections);
 
     expect(read).not.toHaveBeenCalled();
+    expect(createTaskInstaller).toHaveBeenCalledWith(expect.objectContaining({ id: 'id' }));
   });
 });

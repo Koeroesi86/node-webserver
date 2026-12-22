@@ -1,3 +1,5 @@
+import createInstallerQueue from './create-installer-queue';
+import createTaskInstaller from './create-task-installer';
 import readUserCrontab from './read-user-crontab';
 import replaceCrontabBlock from './replace-crontab-block';
 import writeUserCrontab from './write-user-crontab';
@@ -16,7 +18,10 @@ interface InstallerOptions {
   write?: typeof writeUserCrontab;
 }
 
-/** Keeps the block of a server in the crontab, one write after the other. What fails is logged, the server runs on without it. */
+/**
+ * Keeps the block of a server in the crontab, one write after the other. What fails is logged, the server runs on without it.
+ * Windows has no crontab: the jobs are tasks of the Task Scheduler there.
+ */
 const createCrontabInstaller = ({
   id,
   logger,
@@ -25,8 +30,7 @@ const createCrontabInstaller = ({
   read = readUserCrontab,
   write = writeUserCrontab,
 }: InstallerOptions): CrontabInstaller => {
-  let chain = Promise.resolve();
-  let removed = false;
+  if (platform === 'win32') return createTaskInstaller({ id, logger });
 
   const readCurrent = (sections: CrontabSection[]) =>
     read(user).catch((error) => {
@@ -50,23 +54,7 @@ const createCrontabInstaller = ({
     logger.system(`[${getDate()}] The crontab was updated`);
   };
 
-  const enqueue = (sections: CrontabSection[]) => {
-    // Windows has no crontab, a server that asks for one is refused by the check of the configuration
-    if (platform === 'win32') return chain;
-
-    chain = chain.then(() => apply(sections)).catch((error) => logger.error(`[${getDate()}] The crontab was not updated:`, error));
-
-    return chain;
-  };
-
-  return {
-    install: (sections) => (removed ? chain : enqueue(sections)),
-    remove: (keep = []) => {
-      removed = true;
-
-      return enqueue(keep);
-    },
-  };
+  return createInstallerQueue(apply, logger, 'The crontab was not updated:');
 };
 
 export default createCrontabInstaller;

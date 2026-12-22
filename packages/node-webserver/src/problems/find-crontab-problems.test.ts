@@ -35,7 +35,8 @@ describe('findCrontabProblems', () => {
     expect(messages(path.join(folder, 'none'))).toEqual([expect.stringContaining('is not a file')]);
   });
 
-  it('refuses a crontab on Windows', () => {
-    expect(messages(write('@daily true'), 'win32')).toEqual([expect.stringContaining('Windows')]);
+  it('takes what the Task Scheduler can do on Windows, and names the line it cannot', () => {
+    expect(messages(write('@daily true\n0 4 * * 1-5 true'), 'win32')).toEqual([expect.stringMatching(/line 2 .* Task Scheduler/)]);
+    expect(messages(write('0 4 * * 1-5 true'), 'linux')).toEqual([]);
   });
 });
