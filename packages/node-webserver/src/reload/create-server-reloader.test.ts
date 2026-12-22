@@ -77,6 +77,20 @@ describe('createServerReloader', () => {
     expect(reloader.getInstances()).toEqual([next]);
   });
 
+  it('says once what it loaded again is served, not at the first load and not on discard', () => {
+    const onLoaded = jest.fn();
+    const [running, next] = [server('running.localhost'), server('next.localhost')];
+    const loadInstances = jest.fn((previous: LoadedInstance[]) => (previous.length ? [next] : [running]));
+    const reloader = createServerReloader([], {}, false, loadInstances, createMockLogger(), onLoaded);
+    expect(onLoaded).not.toHaveBeenCalled();
+
+    reloader.prepare().discard();
+    expect(onLoaded).not.toHaveBeenCalled();
+    reloader.prepare().commit();
+
+    expect(onLoaded).toHaveBeenCalledTimes(1);
+  });
+
   it('closes what was prepared on discard, and keeps serving what runs', async () => {
     const { reloader, running, next, servers } = prepared();
 

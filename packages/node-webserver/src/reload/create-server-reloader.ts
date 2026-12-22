@@ -30,7 +30,9 @@ const createServerReloader = (
   configuration: Partial<Configuration>,
   watchServers: boolean,
   loadInstances: InstanceLoader,
-  logger: Logger
+  logger: Logger,
+  /** called once the servers it loaded again serve */
+  onLoaded: () => void = () => {}
 ): ServerReloader => {
   let loaded: LoadedInstance[] = [];
   let hosts = setupVirtualHosts([], configuration, logger);
@@ -79,6 +81,7 @@ const createServerReloader = (
         settle();
         const { added, removed } = apply(instances);
         logger.system(`[${getDate()}] Servers loaded again: ${added.length} started, ${removed.length} stopped once their requests are answered`);
+        onLoaded();
       },
       discard: () => {
         settle();
