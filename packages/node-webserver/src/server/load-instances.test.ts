@@ -40,7 +40,7 @@ describe('loadInstances', () => {
   };
   const server = (name: string, hostname: string) => write(name, `module.exports = { hostname: '${hostname}', protocol: 'http' };`);
 
-  it('reads the crontab of a server next to its file, and loads it again when that changes', () => {
+  it('reads the crontab of a server next to its file, and keeps the server that runs when only the crontab file changes', () => {
     write('jobs.crontab', '# nightly\n\n@daily true\n');
     const source = write('server.js', "module.exports = { hostname: 'a.localhost', protocol: 'http', crontab: './jobs.crontab' };");
     const file = path.join(folder, 'jobs.crontab');
@@ -54,7 +54,11 @@ describe('loadInstances', () => {
 
     fs.writeFileSync(file, '@hourly true');
 
-    expect(loadInstances([source], first, createMockLogger())[0].crontab).toEqual(['@hourly true']);
+    const second = loadInstances([source], first, createMockLogger());
+
+    // the server runs on, only its jobs are others
+    expect(second[0]).toBe(first[0]);
+    expect(second[0].crontab).toEqual(['@hourly true']);
   });
 
   it('starts the path of a server of the configuration at the folder of its file, and says which crontab files to watch also when they are refused', () => {
