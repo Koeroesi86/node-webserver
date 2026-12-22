@@ -684,7 +684,7 @@ A relative path starts at the folder of the server file, or of the configuration
 - A file that is missing or has a line that is refused is a [problem](#checking-the-configuration) of its server.
 - **The jobs run with the rights of the user of the server, root for a service without `serviceUser`.** Whoever can write a crontab file can run commands as that user.
 - cron starts jobs with its own `PATH` and environment, not those of the server, and reads `%` in a command as a new line (write `\%`).
-- It needs the `crontab` command, on Linux or macOS. On Windows a `crontab` is a problem of the server. `startServer` installs none and warns, only `startCluster` and `nws-cli` do.
+- It needs the `crontab` command, on Linux or macOS. On Windows a `crontab` is a problem of the server. `startServer` installs none and warns unless it is given `{ installCrontab: true, configurationFile }` (off by default, so that a server that starts for a moment does not write to the crontab of whoever runs it): it installs the block once the servers serve, again after each reload, and the `stop()` it returns takes it out and stops the servers softly. A process that a signal ends leaves the block, the next start replaces it. `startCluster` and `nws-cli` do.
 
 ### Stopping the server
 

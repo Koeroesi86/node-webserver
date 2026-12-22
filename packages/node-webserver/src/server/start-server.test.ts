@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import tls from 'tls';
 import { getServerMetrics } from '@koeroesi86/node-worker-express';
+import { createCrontabInstaller } from '../crontab';
 import { setupShutdown } from '../lifecycle';
 import startServer from './start-server';
 import startFakeAcmeServer from '../acme/fake-acme-server.test-helper';
@@ -14,9 +15,14 @@ import createMockLogger from '../observability/mock-logger.test-helper';
 // the exit listeners belong to the process, not to the server under test
 jest.mock('../lifecycle/setup-shutdown', () => ({ __esModule: true, default: jest.fn() }));
 
+const mockCrontabInstaller = { install: jest.fn(async () => undefined), remove: jest.fn(async () => undefined) };
+jest.mock('../crontab', () => ({ ...jest.requireActual('../crontab'), createCrontabInstaller: jest.fn(() => mockCrontabInstaller) }));
+
 describe('startServer', () => {
   // openssl makes the certificates of the fake authority and an order is made once the server listens, which takes more than the 5 seconds of a test on a busy runner
   jest.setTimeout(30000);
+
+  beforeEach(() => jest.clearAllMocks());
 
   const configuration = { servers: [], portHttp: 0, portHttps: 0, statsDomain: false as const, watchServers: false };
 
@@ -46,6 +52,33 @@ describe('startServer', () => {
     jest.restoreAllMocks();
 
     expect(logger.warning.mock.calls.filter(([line]) => String(line).includes('use startCluster'))).toHaveLength(warnings);
+  });
+
+  it('installs the crontab only when asked to, and takes it out on stop', async () => {
+    const logger = createMockLogger();
+    const listen = jest.spyOn(net.Server.prototype, 'listen');
+    await startServer(configuration, logger, { processHooks: false });
+    await Promise.all(listen.mock.contexts.map((context: net.Server) => new Promise((resolve) => context.close(resolve))));
+    listen.mockRestore();
+    expect(createCrontabInstaller).not.toHaveBeenCalled();
+
+    const server = await startServer(configuration, logger, { processHooks: false, installCrontab: true, configurationFile: '/srv/configuration.js' });
+    expect(createCrontabInstaller).toHaveBeenCalledWith(expect.objectContaining({ id: path.resolve('/srv/configuration.js') }));
+    expect(mockCrontabInstaller.install).toHaveBeenCalledWith([]);
+    expect(mockCrontabInstaller.remove).not.toHaveBeenCalled();
+    await server.stop();
+
+    expect(mockCrontabInstaller.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('installs the crontab again after the servers were loaded again', async () => {
+    const server = await startServer(configuration, createMockLogger(), { processHooks: false, installCrontab: true });
+    mockCrontabInstaller.install.mockClear();
+
+    server.reload();
+    await server.stop();
+
+    expect(mockCrontabInstaller.install).toHaveBeenCalledWith([]);
   });
 
   it('gives every call apps of its own', async () => {

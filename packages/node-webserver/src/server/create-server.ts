@@ -42,6 +42,10 @@ export interface ServerOptions {
   listFronts?: () => Record<string, number>;
   /** the file the configuration was loaded from, which the paths of its own servers start at */
   configurationFile?: string;
+  /** called after each load of the servers that is served, not for the first one */
+  onLoaded?: () => void;
+  /** whether the caller installs the crontabs of the servers, which the warning that none is installed is for */
+  installsCrontab?: boolean;
 }
 
 export interface RunningServer {
@@ -72,6 +76,8 @@ const createServer = async (
     sharedApps,
     listFronts,
     configurationFile,
+    onLoaded,
+    installsCrontab = false,
   }: ServerOptions = {}
 ): Promise<RunningServer> => {
   // one set for each call, so that a second server in the process does not share the middlewares of the first
@@ -115,7 +121,8 @@ const createServer = async (
         configurationFile,
         want,
       }),
-    log
+    log,
+    onLoaded
   );
   const { watch } = reloader;
   const reload = requestReload ?? reloader.reload;
@@ -170,8 +177,8 @@ const createServer = async (
     hooks.removeWorkerBudget();
   });
   if (watchServers && !requestReload) watch();
-  // the primary installs the crontabs, which a server of one process has none of
-  if (!front && reloader.getLoaded().some(({ instance }) => instance.crontab !== undefined)) {
+  // the primary installs the crontabs, which a server of one process has none of unless the caller asks for it
+  if (!front && !installsCrontab && reloader.getLoaded().some(({ instance }) => instance.crontab !== undefined)) {
     log.warning(`[${getDate()}] A server has a crontab, which is only installed by startCluster.`);
   }
 
