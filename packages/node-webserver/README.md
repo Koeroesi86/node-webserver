@@ -677,7 +677,7 @@ A relative path starts at the folder of the server file, or of the configuration
 # END node-webserver /srv/configuration.js
 ```
 
-- Only that block is written, with `crontab -l` and `crontab -`. The other entries stay as they are, and nothing is written when the crontab cannot be read. It is not locked: an edit by hand at the same moment can be lost.
+- Only that block is written, with `crontab -l` and `crontab -`. The other entries stay as they are, and nothing is written when the crontab cannot be read. It is not locked: the crontab is read again right before the write and the block built anew when it changed (three tries, then the error is logged), which narrows the window of a lost edit by hand or of another server of the user, but `crontab -` cannot close it.
 - The block is written once the servers serve. A change of a crontab file, or of the `crontab` of a server, is applied like any [reload](#reloading-the-servers) and [change of the configuration](#changes-of-the-configuration), which also watch those files.
 - A stop of the server and `service remove` take the block out. A restart through the launcher keeps it, and so does a start that fails. A process that is killed cannot take it out: the next start replaces it, or `removeCrontab(configurationFile, user)` of this package removes it.
 - A line is blank, a comment, or a job: five fields (or `@reboot`, `@daily` and the like) and a command. Lines that set a variable (`PATH=`, `MAILTO=`) are refused, as they would apply to the entries of others that follow. Set them in the command.
