@@ -3,12 +3,14 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { RequestBodyTooLargeError } from '../classes';
 import { DEFAULT_TIMEOUT } from '../constants';
 import { createWorkerRequestEvent } from '../event';
-import { answerFailure, answerOutcome, createLabelledLogger, createLambdaPool, createLambdaStatsSource, invokeLambda, sweepLambdaFolders } from '../lambda';
+import { answerFailure, answerOutcome, createLabelledLogger, createLambdaPool, createLambdaStatsSource, invokeLambda } from '../lambda';
+import { sweepWorkerFolders } from '@koeroesi86/node-worker/pool';
 import type { LambdaStats, LambdaStatsSource } from '../types';
 import createHttpMiddleware from './http';
 
 // `http.test.ts` runs the middleware in a build of its own, with real lambdas, where this file cannot be measured: here the pool is mocked and the flow of one request is
 jest.mock('../lambda');
+jest.mock('@koeroesi86/node-worker/pool', () => ({ ...jest.requireActual('@koeroesi86/node-worker/pool'), sweepWorkerFolders: jest.fn() }));
 jest.mock('../event');
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -43,7 +45,8 @@ describe('httpMiddleware, in this process', () => {
   it('lists its lambdas for the stats and sweeps the folders of lambdas that an earlier process left', () => {
     create();
 
-    expect(sweepLambdaFolders).toHaveBeenCalledTimes(1);
+    expect(sweepWorkerFolders).toHaveBeenCalledTimes(1);
+    expect(sweepWorkerFolders).toHaveBeenCalledWith('node-lambda-');
     expect(stats.add).toHaveBeenCalledWith(source);
   });
 

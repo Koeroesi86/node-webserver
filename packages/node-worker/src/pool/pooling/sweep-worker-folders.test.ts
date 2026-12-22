@@ -2,14 +2,14 @@ import { existsSync, rmSync } from 'fs';
 import { mkdir, mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import sweepLambdaFolders from './sweep-lambda-folders';
+import sweepWorkerFolders from './sweep-worker-folders';
 
 jest.mock('fs', () => ({ ...jest.requireActual<typeof import('fs')>('fs'), rmSync: jest.fn(jest.requireActual<typeof import('fs')>('fs').rmSync) }));
 
 /** a process id that no process has: the highest one linux allows is 4194304 */
 const deadPid = 2 ** 22 + 1000;
 
-describe('sweepLambdaFolders', () => {
+describe('sweepWorkerFolders', () => {
   let folder: string;
 
   beforeEach(async () => {
@@ -27,7 +27,7 @@ describe('sweepLambdaFolders', () => {
     const other = join(folder, 'something-else');
     await Promise.all([left, running, parent, other].map((path) => mkdir(join(path, 'tmp'), { recursive: true })));
 
-    sweepLambdaFolders(folder);
+    sweepWorkerFolders('node-lambda-', folder);
 
     expect([left, running, parent, other].map((path) => existsSync(path))).toEqual([false, true, true, true]);
   });
@@ -42,7 +42,7 @@ describe('sweepLambdaFolders', () => {
       return actualRmSync(path, options);
     });
 
-    expect(() => sweepLambdaFolders(folder)).not.toThrow();
+    expect(() => sweepWorkerFolders('node-lambda-', folder)).not.toThrow();
 
     expect([locked, left].map((path) => existsSync(path))).toEqual([true, false]);
   });

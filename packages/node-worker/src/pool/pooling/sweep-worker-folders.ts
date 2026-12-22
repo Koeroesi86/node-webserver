@@ -1,7 +1,6 @@
 import { readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { LAMBDA_FOLDER_PREFIX } from '../constants';
 
 const processExists = (pid: number) => {
   try {
@@ -22,9 +21,9 @@ const removeFolder = (path: string) => {
   }
 };
 
-/** removes the folders of lambdas that a server left behind when it was killed, never the ones of a server that is still running */
-const sweepLambdaFolders = (folder = tmpdir()) => {
-  const pattern = new RegExp(`^${LAMBDA_FOLDER_PREFIX}(\\d+)-`);
+/** removes the folders of workers that a server left behind when it was killed (named by `createWorkerFolder` with the prefix), never the ones of a server that is still running */
+const sweepWorkerFolders = (prefix: string, folder = tmpdir()) => {
+  const pattern = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)-`);
 
   readdirSync(folder)
     .map((name) => ({ name, pid: Number(pattern.exec(name)?.[1]) }))
@@ -32,4 +31,4 @@ const sweepLambdaFolders = (folder = tmpdir()) => {
     .forEach(({ name }) => removeFolder(join(folder, name)));
 };
 
-export default sweepLambdaFolders;
+export default sweepWorkerFolders;

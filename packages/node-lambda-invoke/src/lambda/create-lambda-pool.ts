@@ -1,13 +1,11 @@
 import { rm } from 'fs/promises';
 import { resolve } from 'path';
-import { createPermissionFlags, createWorkerBudget, WorkerPool } from '@koeroesi86/node-worker/pool';
-import { DRAIN_AFTER, STOP_GRACE } from '../constants';
+import { createPermissionFlags, createWorkerBudget, createWorkerFolder, trackWorkerFolder, WorkerPool } from '@koeroesi86/node-worker/pool';
+import { DRAIN_AFTER, LAMBDA_FOLDER_PREFIX, STOP_GRACE } from '../constants';
 import type { Logger } from '../types';
 import createLabelledLogger from './create-labelled-logger';
 import createLambdaEnvironment from './create-lambda-environment';
-import createLambdaFolder from './create-lambda-folder';
 import { getDate } from '../utils';
-import trackLambdaFolder from './track-lambda-folder';
 
 export interface LambdaPoolParams {
   lambdaPath: string;
@@ -77,10 +75,10 @@ const createLambdaPool = ({
     onExit: (code) => {
       if (code) log(`child process exited with code ${code}`);
     },
-    prepareWorker: () => {
+    prepareWorker: ({ id }) => {
       // what the lambda wrote is gone with it, as the storage of an environment of AWS is
-      const folder = createLambdaFolder();
-      const untrackFolder = trackLambdaFolder(folder.root);
+      const folder = createWorkerFolder({ prefix: LAMBDA_FOLDER_PREFIX, id });
+      const untrackFolder = trackWorkerFolder(folder.root);
 
       return {
         options: {

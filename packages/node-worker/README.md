@@ -88,6 +88,9 @@ A line ends at `\n`, `\r\n` or `\r`, blank lines are left out, trailing whitespa
 `createPermissionFlags({ read, write })` returns the flags of node (`execArgv`) that start a process with the permission model, so that it can read only the folders of `read` (`'*'` for all of them) and write only to the folders of `write`, each folder with a flag of its own, as a comma in a path is a separator in a list.
 Child processes, workers and addons stay allowed. It is no boundary against native code or the network. It returns nothing when the node that runs has no permission model, the lambdas of node-lambda-invoke start with it.
 
+`createWorkerFolder({ prefix, id, base })` makes the folder of one worker before it starts (`<prefix><pid of the server>-<id>` in `base`, the temporary folder of the system by default, for its user only) and returns its `root` and the `tmp` folder in it, the one place the worker may write to.
+`trackWorkerFolder(root)` removes it when the process exits until the function it returns is called (when the worker closed), and `sweepWorkerFolders(prefix)` removes the folders of a server with that prefix that was killed and could not clean up. The lambdas use them as well.
+
 `startUnrefTimer(callback, delay)` and `startUnrefInterval(callback, delay)` are `setTimeout` and `setInterval` that do not keep the process alive, which the pool uses for its own timers.
 
 ### The side of the worker process

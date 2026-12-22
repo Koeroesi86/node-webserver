@@ -1,18 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { availableParallelism } from 'os';
+import { sweepWorkerFolders } from '@koeroesi86/node-worker/pool';
 import { RequestBodyTooLargeError } from '../classes';
-import { DEFAULT_LIMIT_REQUEST_BODY, DEFAULT_START_TIMEOUT, DEFAULT_TIMEOUT } from '../constants';
-import {
-  answerFailure,
-  answerOutcome,
-  createLabelledLogger,
-  createLambdaPool,
-  createLambdaStatsSource,
-  defaultLambdaStats,
-  invokeLambda,
-  sweepLambdaFolders,
-} from '../lambda';
+import { DEFAULT_LIMIT_REQUEST_BODY, DEFAULT_START_TIMEOUT, DEFAULT_TIMEOUT, LAMBDA_FOLDER_PREFIX } from '../constants';
+import { answerFailure, answerOutcome, createLabelledLogger, createLambdaPool, createLambdaStatsSource, defaultLambdaStats, invokeLambda } from '../lambda';
 import { createWorkerRequestEvent } from '../event';
 import type { HttpMiddlewareOptions } from '../types';
 
@@ -49,7 +41,7 @@ function createHttpMiddleware(options: HttpMiddlewareOptions): HttpMiddleware {
 
   const log = createLabelledLogger(logger, label);
 
-  sweepLambdaFolders();
+  sweepWorkerFolders(LAMBDA_FOLDER_PREFIX);
   const pool = createLambdaPool({ lambdaPath, handlerKey, limit, acquireTimeout, startTimeout, timeout, restrictFileSystem, env, logger, label, logOutput });
   const statsSource = createLambdaStatsSource(lambdaPath, pool);
   stats.add(statsSource);
