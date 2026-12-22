@@ -20,6 +20,12 @@ describe('matchesIfRange', () => {
     expect(matchesIfRange(new Date(modified - 5000).toUTCString(), 'W/"a"', modified)).toBe(false);
   });
 
+  it('matches the date of Last-Modified for a time in the last half millisecond of a second, which node shows as the next second', () => {
+    const lateInSecond = 1000999.6;
+
+    expect(matchesIfRange(new Date(Math.round(lateInSecond)).toUTCString(), 'W/"a"', lateInSecond)).toBe(true);
+  });
+
   it('does not match what is neither', () => {
     expect(matchesIfRange('yesterday-ish', 'W/"a"', modified)).toBe(false);
   });

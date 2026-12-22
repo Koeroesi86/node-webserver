@@ -18,6 +18,7 @@ export type { FileInfo } from './get-file-info';
 export { default as isInside } from './is-inside';
 export { default as isNotModified } from './is-not-modified';
 export { default as matchesIfRange } from './matches-if-range';
+export { default as modifiedSecond } from './modified-second';
 export { default as normalizeStaticOptions } from './normalize-static-options';
 export type { NormalizedStaticOptions } from './normalize-static-options';
 export { default as notFoundResponse } from './not-found-response';

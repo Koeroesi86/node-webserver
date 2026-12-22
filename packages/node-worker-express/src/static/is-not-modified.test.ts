@@ -31,8 +31,10 @@ describe('isNotModified', () => {
     ['the modification time, which has a resolution of seconds', new Date(modified).toUTCString(), true],
     ['a later time', new Date(modified + 60000).toUTCString(), true],
     ['an earlier time', new Date(modified - 60000).toUTCString(), false],
+    ['the second after a time in the last half millisecond of a second, as Last-Modified shows it', new Date(1001000).toUTCString(), true, 1000999.6],
+    ['the second before it', new Date(1000000).toUTCString(), false, 1000999.6],
     ['something that is not a date', 'yesterday', false],
-  ])('for If-Modified-Since with %s', (_, header, expected) => {
-    expect(isNotModified({ 'if-modified-since': header }, etag, modified)).toBe(expected);
+  ])('for If-Modified-Since with %s', (_, header, expected, mtimeMs = modified) => {
+    expect(isNotModified({ 'if-modified-since': header }, etag, mtimeMs)).toBe(expected);
   });
 });
