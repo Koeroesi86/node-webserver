@@ -1,3 +1,5 @@
+import modifiedSecond from './modified-second';
+
 const withoutWeakPrefix = (etag: string) => etag.trim().replace(/^W\//, '');
 
 /**
@@ -9,8 +11,7 @@ const matchesIfRange = (ifRange: string | undefined, etag: string, mtimeMs: numb
 
   if (/^(W\/)?"/.test(ifRange.trim())) return withoutWeakPrefix(ifRange) === withoutWeakPrefix(etag);
 
-  // dates have a resolution of seconds
-  return Date.parse(ifRange) === Math.floor(mtimeMs / 1000) * 1000;
+  return Date.parse(ifRange) === modifiedSecond(mtimeMs);
 };
 
 export default matchesIfRange;
