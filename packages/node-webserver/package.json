@@ -59,12 +59,12 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/pidusage": "^2.0.5",
     "etag": "^2.0.0",
     "jest": "^30.5.2",
     "mime-types": "^3.0.2",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "ts-jest": "^29.4.15",
     "typescript": "^6.0.3"
   }
