@@ -150,3 +150,6 @@ export const CRONTAB_MARKER = /^#\s*(BEGIN|END) node-webserver\b/;
 
 /** how long the `crontab` command may take, in milliseconds, as it can wait for a permission to be given */
 export const CRONTAB_TIMEOUT = 10000;
+
+/** how often the block is built again from a crontab that changed while it was written, before the write is given up */
+export const CRONTAB_WRITE_TRIES = 3;

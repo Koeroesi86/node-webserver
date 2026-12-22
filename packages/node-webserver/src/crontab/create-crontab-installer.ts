@@ -1,6 +1,7 @@
 import readUserCrontab from './read-user-crontab';
 import replaceCrontabBlock from './replace-crontab-block';
 import writeUserCrontab from './write-user-crontab';
+import { CRONTAB_WRITE_TRIES } from '../constants';
 import { getDate } from '../utils';
 import type { CrontabInstaller, CrontabSection, Logger } from '../types';
 
@@ -27,15 +28,23 @@ const createCrontabInstaller = ({
   let chain = Promise.resolve();
   let removed = false;
 
-  const apply = async (sections: CrontabSection[]) => {
-    const current = await read(user).catch((error) => {
+  const readCurrent = (sections: CrontabSection[]) =>
+    read(user).catch((error) => {
       // without a section there is most likely nothing to take out, and a system without cron is no problem
       if (sections.length) throw error;
     });
+
+  // `crontab -` cannot compare and swap: reading again right before the write narrows the window of a lost change, it does not close it
+  const apply = async (sections: CrontabSection[], tries = CRONTAB_WRITE_TRIES): Promise<void> => {
+    const current = await readCurrent(sections);
     if (current === undefined) return;
 
     const next = replaceCrontabBlock(current, id, sections);
     if (next === current) return;
+
+    const unchanged = (await readCurrent(sections)) === current;
+    if (!unchanged && tries <= 1) throw new Error(`the crontab changed ${CRONTAB_WRITE_TRIES} times while it was written`);
+    if (!unchanged) return apply(sections, tries - 1);
 
     await write(next, user);
     logger.system(`[${getDate()}] The crontab was updated`);

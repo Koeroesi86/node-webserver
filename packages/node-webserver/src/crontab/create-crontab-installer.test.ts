@@ -48,6 +48,26 @@ describe('createCrontabInstaller', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('builds the block again from a crontab that changed before the write', async () => {
+    crontab = '@daily mine\n@daily edited\n';
+    read.mockResolvedValueOnce('@daily mine\n').mockResolvedValueOnce('@daily mine\n@daily edited\n');
+
+    await create().install(sections);
+
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(crontab).toContain('@daily edited\n# BEGIN node-webserver id\n');
+  });
+
+  it('gives up and says so when the crontab keeps changing', async () => {
+    let count = 0;
+    read.mockImplementation(async () => `@daily ${count++}\n`);
+
+    await create().install(sections);
+
+    expect(write).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('was not updated'), expect.any(Error));
+  });
+
   it('does nothing on Windows', async () => {
     await create('win32').install(sections);
 
