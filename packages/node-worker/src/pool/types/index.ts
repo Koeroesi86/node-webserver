@@ -5,3 +5,4 @@ export * from './response';
 export * from './events';
 export * from './budget';
 export * from './worker-pool';
+export * from './permission-folders';

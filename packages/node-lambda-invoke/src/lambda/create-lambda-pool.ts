@@ -1,12 +1,11 @@
 import { rm } from 'fs/promises';
 import { resolve } from 'path';
-import { createWorkerBudget, WorkerPool } from '@koeroesi86/node-worker/pool';
+import { createPermissionFlags, createWorkerBudget, WorkerPool } from '@koeroesi86/node-worker/pool';
 import { DRAIN_AFTER, STOP_GRACE } from '../constants';
 import type { Logger } from '../types';
 import createLabelledLogger from './create-labelled-logger';
 import createLambdaEnvironment from './create-lambda-environment';
 import createLambdaFolder from './create-lambda-folder';
-import createPermissionFlags from './create-permission-flags';
 import { getDate } from '../utils';
 import trackLambdaFolder from './track-lambda-folder';
 
@@ -91,7 +90,7 @@ const createLambdaPool = ({
             // the pool stops it when it is time, this is for when that does not work out
             maxLifetime: DRAIN_AFTER + timeout + STOP_GRACE,
           }),
-          execArgv: restrictFileSystem ? createPermissionFlags([folder.tmp]) : [],
+          execArgv: restrictFileSystem ? createPermissionFlags({ read: '*', write: [folder.tmp] }) : [],
         },
         onClose: () => {
           untrackFolder();

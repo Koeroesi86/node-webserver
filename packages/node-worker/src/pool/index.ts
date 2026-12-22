@@ -2,6 +2,7 @@ export {
   type BodyForwarderParams,
   createBodyForwarder,
   createLineSplitter,
+  createPermissionFlags,
   createWorkerBudget,
   type SpawnOptions,
   startUnrefInterval,

@@ -85,6 +85,9 @@ the lease is still to be released. `flushOutput()` hands over the lines that the
 `createLineSplitter(onLine, maxLength?)` puts the pieces that are read from a stream together to whole lines: `write(piece)` takes them, `end()` hands over what has no line break after it.
 A line ends at `\n`, `\r\n` or `\r`, blank lines are left out, trailing whitespace is removed, and a line longer than `maxLength` (16384 characters, `MaxLineLength`) comes in pieces of that length.
 
+`createPermissionFlags({ read, write })` returns the flags of node (`execArgv`) that start a process with the permission model, so that it can read only the folders of `read` (`'*'` for all of them) and write only to the folders of `write`, each folder with a flag of its own, as a comma in a path is a separator in a list.
+Child processes, workers and addons stay allowed. It is no boundary against native code or the network. It returns nothing when the node that runs has no permission model, the lambdas of node-lambda-invoke start with it.
+
 `startUnrefTimer(callback, delay)` and `startUnrefInterval(callback, delay)` are `setTimeout` and `setInterval` that do not keep the process alive, which the pool uses for its own timers.
 
 ### The side of the worker process

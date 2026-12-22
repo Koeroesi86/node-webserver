@@ -8,7 +8,6 @@ export type { LambdaPoolParams } from './create-lambda-pool';
 export { default as createLambdaStats } from './create-lambda-stats';
 export { default as createLambdaStatsSource } from './create-lambda-stats-source';
 export { default as createLambdaWorker } from './create-lambda-worker';
-export { default as createPermissionFlags } from './create-permission-flags';
 export { default as findHandler } from './find-handler';
 export { defaultLambdaStats, getLambdaStats } from './get-lambda-stats';
 export { default as invokeLambda } from './invoke-lambda';

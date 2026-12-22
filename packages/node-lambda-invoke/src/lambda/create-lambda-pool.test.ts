@@ -19,7 +19,10 @@ jest.mock('@koeroesi86/node-worker/pool', () => {
     }
   }
 
-  return { WorkerPool: FakePool, createWorkerBudget: jest.fn(() => ({ budget: true })) };
+  // the flags are the real ones, they are what the lambdas start with
+  const { createPermissionFlags } = jest.requireActual('@koeroesi86/node-worker/pool');
+
+  return { WorkerPool: FakePool, createPermissionFlags, createWorkerBudget: jest.fn(() => ({ budget: true })) };
 });
 
 const FakePool = jest.requireMock('@koeroesi86/node-worker/pool').WorkerPool;
