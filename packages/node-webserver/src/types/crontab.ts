@@ -3,13 +3,15 @@ export interface CrontabSection {
   /** what the comment above the lines names the server by */
   server: string;
   lines: string[];
+  /** whether the lines stay in the crontab when the server stops */
+  keep?: boolean;
 }
 
 export interface CrontabInstaller {
   /** writes the block of the sections to the crontab, none takes the block out */
   install: (sections: CrontabSection[]) => Promise<void>;
-  /** takes the block out for good: nothing is installed after it */
-  remove: () => Promise<void>;
+  /** takes the block out for good, except the `keep` sections it is given, which stay: nothing is installed after it */
+  remove: (keep?: CrontabSection[]) => Promise<void>;
 }
 
 /** what one of the five time fields of a job can hold */

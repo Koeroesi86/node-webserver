@@ -192,7 +192,9 @@ const createServer = async (
       .map(({ instance: { hostname, protocol, key, cert, acme } }) => ({ hostname, protocol, key, cert, acme })),
     crontabs: reloader
       .getLoaded()
-      .flatMap(({ instance: { hostname, protocol }, crontab }) => (crontab ? [{ server: `${hostname} (${protocol})`, lines: crontab }] : [])),
+      .flatMap(({ instance: { hostname, protocol, keepCrontabOnStop }, crontab }) =>
+        crontab ? [{ server: `${hostname} (${protocol})`, lines: crontab, keep: keepCrontabOnStop === true }] : []
+      ),
   });
 
   return {

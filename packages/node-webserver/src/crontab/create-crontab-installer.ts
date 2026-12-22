@@ -61,10 +61,10 @@ const createCrontabInstaller = ({
 
   return {
     install: (sections) => (removed ? chain : enqueue(sections)),
-    remove: () => {
+    remove: (keep = []) => {
       removed = true;
 
-      return enqueue([]);
+      return enqueue(keep);
     },
   };
 };

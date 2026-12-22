@@ -57,6 +57,8 @@ export interface ServerConfig {
   hsts?: boolean | HstsOptions;
   /** a file in crontab syntax, whose jobs `startCluster` installs in the crontab of the user it runs as. A relative path starts at the folder of the file of the server. */
   crontab?: string;
+  /** whether the jobs of its `crontab` stay in the crontab when `startCluster` stops, for jobs that do not need the server. `service remove` takes them out. Off by default. */
+  keepCrontabOnStop?: boolean;
   options?: WorkerOptions;
   /** compress the responses of this server for the clients that accept it. Off by default. `true` uses the defaults, an object tunes them. */
   compression?: boolean | CompressionOptions;

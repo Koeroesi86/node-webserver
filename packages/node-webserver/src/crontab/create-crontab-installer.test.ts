@@ -36,6 +36,17 @@ describe('createCrontabInstaller', () => {
     expect(crontab).toBe('@daily mine\n');
   });
 
+  it('leaves the sections it is told to keep when the block is taken out', async () => {
+    const installer = create();
+    await installer.install(sections);
+
+    await installer.remove([{ server: 'b.localhost (http)', lines: ['@daily backup'], keep: true }]);
+    await installer.install(sections);
+
+    expect(crontab).toContain('# b.localhost (http)\n@daily backup\n# END');
+    expect(crontab).not.toContain('@daily true');
+  });
+
   it('writes nothing over a crontab it cannot read, and says so when there are entries', async () => {
     read.mockRejectedValue(new Error('not allowed'));
     const installer = create();
