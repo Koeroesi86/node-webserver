@@ -37,18 +37,28 @@ const readCrontab = ({ crontab }: ServerConfig) => {
   }
 };
 
+/** what tells a server that changed from one that did not: its crontab file is left out, as a change of the jobs leaves the server as it is */
+const readServerFingerprint = ({ files, instance: { crontab } }: Pick<Candidate, 'files' | 'instance'>) =>
+  readFingerprint(files.filter((file) => file !== crontab));
+
 const withFingerprint = (candidate: Omit<Candidate, 'fingerprint' | 'runtime' | 'crontab'>): Candidate => {
   const { crontab } = candidate.instance;
   const files = typeof crontab === 'string' ? [...candidate.files, crontab] : candidate.files;
 
-  return { ...candidate, files, runtime: {}, crontab: readCrontab(candidate.instance), fingerprint: readFingerprint(files) };
+  return {
+    ...candidate,
+    files,
+    runtime: {},
+    crontab: readCrontab(candidate.instance),
+    fingerprint: readServerFingerprint({ files, instance: candidate.instance }),
+  };
 };
 
 /** the server of the entry as it is now: the one that runs when its files did not change, otherwise the definition loaded again, or nothing when its file is gone */
 const findCandidate = (source: Configuration['servers'][number], previous: LoadedInstance[], configurationFile?: string): Candidate[] => {
   const running = previous.find((loaded) => loaded.source === source);
 
-  if (running && readFingerprint(running.files) === running.fingerprint) {
+  if (running && readServerFingerprint(running) === running.fingerprint) {
     return [running];
   }
 
@@ -111,7 +121,7 @@ const check = (candidates: Candidate[], logger: Logger, { configuration = {}, fr
 };
 
 /**
- * The servers of the configuration, keeping the ones of `previous` whose files did not change, with their workers, lambdas and child processes. A server defined in the configuration
+ * The servers of the configuration, keeping the ones of `previous` whose files did not change (the crontab file apart: they run on with its new jobs), with their workers, lambdas and child processes. A server defined in the configuration
  * itself changes with the files of its workers and lambdas.
  * Everything is loaded and checked before anything is started (an error lists every problem of the servers), and what was started is stopped again when a server fails to start: on an error
  * this throws, and the servers of `previous` are left as they are.
@@ -120,6 +130,10 @@ const loadInstances = (servers: Configuration['servers'], previous: LoadedInstan
   const candidates = servers.flatMap((source) => findCandidate(source, previous, shared.configurationFile));
   shared.want?.(candidates.flatMap(({ instance: { crontab } }) => (typeof crontab === 'string' ? [crontab] : [])));
   check(candidates, logger, shared);
+  // the jobs of a server that runs on are read again: its workers, lambdas and child processes have no use for them. Not before the check, which a crontab file with a refused line fails
+  candidates.filter(isLoaded).forEach((loaded) => {
+    loaded.crontab = readCrontab(loaded.instance);
+  });
   // the certificates are read again for every server, the running ones too, as they are renewed without the definition changing
   setupSecureContexts(candidates);
 
