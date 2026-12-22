@@ -95,12 +95,22 @@ describe('startPrimary', () => {
   it('installs the crontabs under the name of the configuration file, and takes them out when it is stopped', async () => {
     const running = await startPrimary(configuration, logger, { configurationFile: '/srv/configuration.js' });
     expect(createCrontabInstaller).toHaveBeenCalledWith({ id: path.resolve('/srv/configuration.js'), logger });
-    expect(options().install).toBe(crontab.install);
     expect(crontab.remove).not.toHaveBeenCalled();
 
     await running.stop();
 
-    expect(crontab.remove).toHaveBeenCalled();
+    expect(crontab.remove).toHaveBeenCalledWith([]);
+  });
+
+  it('keeps the sections of the servers that ask for it in the crontab when it is stopped', async () => {
+    const running = await startPrimary(configuration, logger, { configurationFile: '/srv/configuration.js' });
+    const backup = { server: 'a.localhost (http)', lines: ['@daily backup'], keep: true };
+    await options().install([backup, { server: 'b.localhost (http)', lines: ['@daily curl b'], keep: false }]);
+
+    await running.stop();
+
+    expect(crontab.install).toHaveBeenCalledTimes(1);
+    expect(crontab.remove).toHaveBeenCalledWith([backup]);
   });
 
   it('leaves the crontab, which another run of the server can have installed, when the fronts do not start', async () => {

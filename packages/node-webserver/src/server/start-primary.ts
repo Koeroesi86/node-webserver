@@ -21,7 +21,7 @@ import { reportProblems } from '../problems';
 import { readFingerprint, watchFiles } from '../reload';
 import { FRONT_STOP_MARGIN, RESTART_EXIT_CODE } from '../constants';
 import { getDate } from '../utils';
-import type { Cluster, ClusterOptions, Configuration, Logger, PrimaryMessage } from '../types';
+import type { Cluster, ClusterOptions, Configuration, CrontabSection, Logger, PrimaryMessage } from '../types';
 
 /**
  * The primary of a server: it owns the ports, starts the fronts, supervises them and takes them through the changes of the configuration, and serves no request itself.
@@ -52,9 +52,14 @@ const startPrimary = async (
   const services = createFrontServices([certificates.service, apps, createTargetRegistry(logger)]);
   // the script stands for a program that does not say where its configuration is
   const crontab = createCrontabInstaller({ id: path.resolve(configurationFile ?? process.argv[1]), logger });
+  /** what the block holds, a part of which stays when the server stops */
+  let installed: CrontabSection[] = [];
   const manager = createFrontsManager({
     logger,
-    install: crontab.install,
+    install: (sections) => {
+      installed = sections;
+      return crontab.install(sections);
+    },
     version: plan.release.version,
     createSet: (next, events) => createFrontSet({ plan: next, fork: forkFront, logger, services, watch: watchFiles, ...events }),
     requestPlan,
@@ -79,7 +84,8 @@ const startPrimary = async (
     return manager.stop(message, timeout).then(apps.stop);
   };
   // the jobs go first, as they may call a server that stops. Not for a restart, or a start that failed: another run of the server can have the same block
-  const stop = (message: PrimaryMessage, timeout: number) => Promise.all([crontab.remove(), shutDown(message, timeout)]).then(() => undefined);
+  const stop = (message: PrimaryMessage, timeout: number) =>
+    Promise.all([crontab.remove(installed.filter(({ keep }) => keep)), shutDown(message, timeout)]).then(() => undefined);
   const removeProcessHooks = setupPrimaryHooks(processHooks, {
     signals: launcher?.signals,
     settings,

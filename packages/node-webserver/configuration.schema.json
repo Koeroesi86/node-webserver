@@ -253,6 +253,10 @@
           "type": "string",
           "minLength": 1
         },
+        "keepCrontabOnStop": {
+          "description": "whether the jobs of its crontab stay in the crontab when the server stops, for jobs that do not need the server. Off by default",
+          "type": "boolean"
+        },
         "key": {
           "description": "the file of the private key, for https",
           "type": "string",

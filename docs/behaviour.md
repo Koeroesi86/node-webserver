@@ -41,7 +41,7 @@ All fronts reload together: the primary watches the files, every front prepares,
 Servers given as paths in `servers` are watched with their local files, and certificates. For every server, also one written in the configuration, the `root`, the route files and the index files under the `root` of its workers and the files of its lambdas are watched. A change of only a module that a worker imports is not noticed, unless a deploy switches a link. Links are followed: a deploy that points a symlinked folder to a new release reloads the servers under it (keep at least two releases, as a draining worker can still load files from the old one). A change is applied once everything loads; a file that does not load is logged and the servers keep running as they were.
 Unchanged servers keep their workers and processes, changed ones finish their requests (up to 30 s) while a new one starts next to them, and the listening sockets stay open. A change of the configuration itself is applied as below.
 `watchServers: false` turns watching off, `reloadOnSighup: true` reloads on `SIGHUP`.
-The jobs of the `crontab` files of the servers are written to a marked block of the system crontab once the servers serve, updated with the files, and removed when the server stops.
+The jobs of the `crontab` files of the servers are written to a marked block of the system crontab once the servers serve, updated with the files, and removed when the server stops, except the jobs of a server with `keepCrontabOnStop`.
 
 ## On a change of the configuration
 
