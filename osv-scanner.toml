@@ -20,8 +20,3 @@ reason = "glob 13 is pulled in by jest and the advisory lists no fixed 13.x rele
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2027-01-09
 reason = "minimatch 9 and 10 are pulled in by glob and jest tooling and the only fixed release is 11.0.8, a major version of a dev dependency, not published"
-
-[[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
-ignoreUntil = 2027-01-09
-reason = "glob 7, 10 and 13 are pulled in by jest and its coverage tooling (test-exclude) and only 14.0.6 is fixed, a major version of a dev dependency. Only reached through the test tooling, not published"
