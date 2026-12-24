@@ -21,3 +21,12 @@ export interface CronField {
   /** names that stand for the numbers from `min` on */
   names?: string[];
 }
+
+/** a job as a task of the Task Scheduler: the arguments of `schtasks /create` that say when, and what it runs */
+export interface ScheduledTask {
+  schedule: string[];
+  command: string;
+}
+
+/** a line of a crontab file as a task, or why it cannot be one */
+export type TaskTranslation = { task: ScheduledTask } | { problem: string };

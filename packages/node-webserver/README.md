@@ -653,7 +653,7 @@ It prints every problem with its server (the host name, and the file when the se
 - the routes: `pattern` has to be a regular expression with its `flags`
 - the servers together: a host name served twice over the same protocol is an error, a host that is the `statsDomain` is a warning, and `portHttp` and `portHttps` cannot be the same
 - `frontProcesses` above what the machine runs
-- a [`crontab`](#crontab) has to exist and hold lines cron takes, and cannot be used on Windows
+- a [`crontab`](#crontab) has to exist and hold lines cron takes, and on Windows lines the Task Scheduler can run (see [Crontab](#crontab))
 - a `proxy` server has either a `target` that is a URL or a `dynamic` one with a token, a `child` server with arguments needs `%PORT%` in them unless `proxyOptions.port` is set, and a lambda server needs a `lambda` or `routes`
 
 An error stops the start, with all the problems in the message, and on a reload it is what is logged while the running servers are kept. A server file that does not exist is a warning, as a reload leaves it out.
@@ -684,7 +684,9 @@ A relative path starts at the folder of the server file, or of the configuration
 - A file that is missing or has a line that is refused is a [problem](#checking-the-configuration) of its server.
 - **The jobs run with the rights of the user of the server, root for a service without `serviceUser`.** Whoever can write a crontab file can run commands as that user.
 - cron starts jobs with its own `PATH` and environment, not those of the server, and reads `%` in a command as a new line (write `\%`).
-- It needs the `crontab` command, on Linux or macOS. On Windows a `crontab` is a problem of the server. `startServer` installs none and warns unless it is given `{ installCrontab: true, configurationFile }` (off by default, so that a server that starts for a moment does not write to the crontab of whoever runs it): it installs the block once the servers serve, again after each reload, and the `stop()` it returns takes it out and stops the servers softly. A process that a signal ends leaves the block, the next start replaces it. `startCluster` and `nws-cli` do.
+- It needs the `crontab` command, on Linux or macOS.
+- **On Windows the jobs are tasks of the Task Scheduler** (`schtasks`), in a folder `\node-webserver\<id of the configuration file>`, which is replaced when the jobs change and deleted when the block would be taken out. The Task Scheduler says a part of what cron does: every n minutes (`*/5 * * * *`), a minute of every hour, a time of every day, of one weekday or of one day of the month, and `@reboot`, `@hourly`, `@daily`, `@midnight`, `@weekly`, `@monthly`. A line with a list or range (`1-5`, `4,16`), a month, both a day of the month and of the week, or `@yearly` is a problem of the server that names the line, and so is a `%` (cron reads it as a new line, a task does not) and a command over 261 characters. The command runs with `cmd /c`, so quoting differs from cron. The tasks run with the rights of the user that created them (`LocalSystem` for a service without a user: more than a user), and when nobody is logged in only if the task allows it, which these do not set. This is not tried on a Windows machine yet.
+- `startServer` installs none and warns unless it is given `{ installCrontab: true, configurationFile }` (off by default, so that a server that starts for a moment does not write to the crontab of whoever runs it): it installs the block once the servers serve, again after each reload, and the `stop()` it returns takes it out and stops the servers softly. A process that a signal ends leaves the block, the next start replaces it. `startCluster` and `nws-cli` do.
 
 ### Stopping the server
 
