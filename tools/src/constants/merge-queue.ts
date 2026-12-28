@@ -33,3 +33,10 @@ export const OPEN_PULL_REQUESTS_QUERY = `query ($owner: String!, $name: String!,
 export const ENABLE_AUTO_MERGE_MUTATION = `mutation ($id: ID!) {
   enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { pullRequest { number } }
 }`;
+
+/** how often a call that GitHub answers with 429 is made before it fails */
+export const RATE_LIMIT_ATTEMPTS = 4;
+
+/** the wait after a 429 without a `retry-after` header, and the longest one, as the jobs of the merge queue have 5 minutes */
+export const RATE_LIMIT_DELAY_SECONDS = 5;
+export const RATE_LIMIT_MAX_DELAY_SECONDS = 60;

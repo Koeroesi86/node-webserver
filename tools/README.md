@@ -85,6 +85,7 @@ Both run when `master` moves, when the checks of a pull request end, when they a
 
 - A stacked pull request can be labelled right away. Once the one below it is merged, GitHub moves it to `master`, the label turns its auto-merge on, and the rebase starts its checks.
 - When it cannot be rebased because the one below was squash merged, its own commits are replayed onto `master` and force pushed. The commits below are found by the pull requests GitHub knows for them, or by their author date and message among the last 30 closed pull requests.
+- A call that GitHub answers with 429 is made again after the time of its `retry-after` header (5 seconds without one, 60 at most), 4 times in all. The commits of the closed pull requests are read one at a time.
 - A first pull request that fails its checks or conflicts holds the ones behind it. Fix it, re-run the failed job, or turn its auto-merge off.
 - GitHub refuses auto-merge for a pull request that can be merged right now. It keeps its label and the run says so: merge it by hand.
 - Fetch before you work on a branch with auto-merge, as it may have been rebased.
