@@ -91,10 +91,19 @@ const createResponseHandOff = ({ request, response, lease, requestId, streamsBod
     active = false;
   };
 
+  /** what a worker sends is not checked before, a head that cannot be used fails its request and not the process that serves all the others */
+  const fail = (head: ResponseMessage) => (error: unknown) => {
+    console.error(error);
+    // the answer to the failure is not to carry what was taken over from the head, its length for one
+    if (!response.headersSent) [...Object.keys(head.headers ?? {}), 'Connection'].forEach((name) => response.removeHeader(name));
+    reset();
+    onFailed();
+  };
+
   return {
     /** the worker writes the body to the client, the connection is not this process' to watch until the worker says it is done */
     isActive: () => active,
-    start,
+    start: (head: ResponseMessage) => start(head).catch(fail(head)),
     finish,
     reset,
   };

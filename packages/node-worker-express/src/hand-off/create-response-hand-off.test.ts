@@ -50,6 +50,7 @@ const setup = ({
     setHeader: jest.fn((name: string, value: string) => headers.set(name.toLowerCase(), value)),
     getHeader: jest.fn((name: string) => headers.get(name)),
     hasHeader: jest.fn((name: string) => headers.has(name)),
+    removeHeader: jest.fn((name: string) => headers.delete(name.toLowerCase())),
     writeHead: jest.fn(),
     flushHeaders: jest.fn(),
   };
@@ -69,7 +70,7 @@ const setup = ({
   });
   const message: ResponseMessage = { statusCode: 200, headers: { 'Content-Length': '100' }, ...head };
 
-  return { handOff, message, response, lease, socket, onHandedOver, onFailed };
+  return { handOff, message, response, headers, lease, socket, onHandedOver, onFailed };
 };
 
 const refused = { type: WORKER_EVENT.RESPONSE_HANDOFF_REFUSE, requestId: 'r1' };
@@ -127,6 +128,38 @@ describe('createResponseHandOff', () => {
 
     expect(lease.send).toHaveBeenCalledWith(refused);
     expect(lease.handOff).not.toHaveBeenCalled();
+  });
+
+  it('fails the request, and takes the headers of the worker back, when one of them cannot be set', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { handOff, message, response, headers, lease, onHandedOver, onFailed } = setup({ head: { headers: { 'Content-Length': '100', 'bad name': 'x' } } });
+    const set = response.setHeader.getMockImplementation();
+    response.setHeader.mockImplementation((name, value) => {
+      if (name === 'bad name') throw new TypeError('Header name must be a valid HTTP token');
+      return set?.(name, value) ?? headers;
+    });
+
+    await handOff.start(message);
+
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(response.getHeader('content-length')).toBeUndefined();
+    expect(response.writeHead).not.toHaveBeenCalled();
+    expect(lease.handOff).not.toHaveBeenCalled();
+    expect(onHandedOver).not.toHaveBeenCalled();
+    expect(handOff.isActive()).toBe(false);
+    error.mockRestore();
+  });
+
+  it('fails the request when the head cannot be read at all', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    // as it can come out of the JSON of a message: an object that cannot be turned into a number
+    const headers = { 'Content-Length': { toString: 1, valueOf: 1 } } as unknown as ResponseMessage['headers'];
+    const { handOff, message, onFailed } = setup({ head: { headers } });
+
+    await handOff.start(message);
+
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    error.mockRestore();
   });
 
   it('is not active after the worker is done, but the response stays marked as handed over', async () => {
