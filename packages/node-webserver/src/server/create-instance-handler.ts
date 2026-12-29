@@ -44,11 +44,13 @@ interface Context {
   /** of the files of the server */
   fingerprint?: string;
   configuration?: Partial<Configuration>;
+  /** the variables of the environment that workers and child applications do not get, filled as servers are loaded */
+  hiddenEnv?: Set<string>;
 }
 
 const discard = () => {};
 
-function getWorkerMiddleware(instance: ServerConfig, logger: Logger, workerBudget?: WorkerBudget) {
+function getWorkerMiddleware(instance: ServerConfig, { logger, workerBudget, hiddenEnv = new Set() }: Context) {
   const { options } = instance;
 
   if (!options) {
@@ -69,6 +71,7 @@ function getWorkerMiddleware(instance: ServerConfig, logger: Logger, workerBudge
     name: instance.hostname,
     workerBudget,
     ...options,
+    omitEnv: () => hiddenEnv,
     // read whatever the levels are, as a worker would block on a full pipe
     onStdout: options.onStdout ?? discard,
     onStderr: options.onStderr ?? discard,
@@ -78,14 +81,14 @@ function getWorkerMiddleware(instance: ServerConfig, logger: Logger, workerBudge
 }
 
 /** the application of a `child` server: one that this process starts, or one that the primary starts for all its fronts */
-function startChild(instance: ServerConfig, runtime: ServerRuntime, { logger, sharedApps, fingerprint, configuration }: Context) {
+function startChild(instance: ServerConfig, runtime: ServerRuntime, { logger, sharedApps, fingerprint, configuration, hiddenEnv }: Context) {
   if (sharedApps) {
-    const shared = sharedChild(instance, { apps: sharedApps, fingerprint, portLookup: configuration?.portLookup, logger });
+    const shared = sharedChild(instance, { apps: sharedApps, fingerprint, portLookup: configuration?.portLookup, logger, omitEnv: hiddenEnv });
     runtime.appPid = shared.pid;
     return shared;
   }
 
-  const handler = proxyMiddleware(instance, runtime, logger);
+  const handler = proxyMiddleware(instance, runtime, logger, hiddenEnv);
   return {
     handler,
     close: () => {
@@ -96,7 +99,7 @@ function startChild(instance: ServerConfig, runtime: ServerRuntime, { logger, sh
 }
 
 function getMiddleware(instance: ServerConfig, runtime: ServerRuntime, context: Context): InstanceHandler {
-  const { logger, workerBudget, lambdaStats, previous, sharedTargets } = context;
+  const { logger, lambdaStats, previous, sharedTargets } = context;
   if (instance.type === 'child') {
     const child = startChild(instance, runtime, context);
     // the requests are counted for the child servers only, as the pools of the workers and the lambdas know which of theirs are busy themselves
@@ -125,7 +128,7 @@ function getMiddleware(instance: ServerConfig, runtime: ServerRuntime, context: 
     return { handler, close: async () => handler.close() };
   }
   if (instance.type === 'worker') {
-    const handler = getWorkerMiddleware(instance, logger, workerBudget);
+    const handler = getWorkerMiddleware(instance, context);
     runtime.flushWorkerOutput = handler.flushOutput;
     return { handler, close: handler.close };
   }

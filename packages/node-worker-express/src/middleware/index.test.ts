@@ -173,6 +173,29 @@ describe('workerMiddleware', () => {
         env: expect.objectContaining({ FROM_CONFIG: 'yes', PATH: process.env.PATH }),
       });
     });
+
+    it('leave out the omitted variables, asked for at each start, unless `env` passes one on', async () => {
+      process.env.OMITTED_TOKEN = 'secret';
+      process.env.PASSED_TOKEN = 'secret';
+      const omitted: string[] = [];
+      await start({ env: { PASSED_TOKEN: 'given' }, omitEnv: () => omitted });
+      mockLease((handlers, requestId) =>
+        handlers.onMessage({ type: WORKER_EVENT.RESPONSE, requestId, event: { statusCode: 200, headers: {}, body: Buffer.from('') } })
+      );
+      await fetch(`${t.baseUrl}/`);
+      // named after the middleware started, as a server that is loaded again can name more
+      omitted.push('OMITTED_TOKEN', 'PASSED_TOKEN');
+
+      const { env } = FakePool.last.acquire.mock.calls[0][1]();
+      const staticEnv = FakePool.last.warm.mock.calls[0][1]().env;
+      delete process.env.OMITTED_TOKEN;
+      delete process.env.PASSED_TOKEN;
+
+      expect(env).not.toHaveProperty('OMITTED_TOKEN');
+      expect(env.PASSED_TOKEN).toBe('given');
+      expect(staticEnv).not.toHaveProperty('OMITTED_TOKEN');
+      expect(staticEnv).not.toHaveProperty('PASSED_TOKEN');
+    });
   });
 
   describe('warming the static worker', () => {
@@ -180,7 +203,8 @@ describe('workerMiddleware', () => {
       await start({ staticWorker: '/static-worker.js' });
 
       expect(FakePool.last.warm).toHaveBeenCalledTimes(1);
-      expect(FakePool.last.warm).toHaveBeenCalledWith('/static-worker.js', expect.objectContaining({ cwd: process.cwd() }));
+      expect(FakePool.last.warm).toHaveBeenCalledWith('/static-worker.js', expect.any(Function));
+      expect(FakePool.last.warm.mock.calls[0][1]()).toMatchObject({ cwd: process.cwd() });
     });
 
     it('can be switched off', async () => {
@@ -194,17 +218,17 @@ describe('workerMiddleware', () => {
 
       const [, options] = FakePool.last.warm.mock.calls[0];
 
-      expect(JSON.parse(options.env.NODE_WORKER_STATIC_OPTIONS)).toEqual({
+      expect(JSON.parse(options().env.NODE_WORKER_STATIC_OPTIONS)).toEqual({
         listDirectories: true,
         cacheControl: [{ extension: '.js', value: 'long' }],
         precompressed: [],
       });
     });
 
-    it('does not touch the environment of the static worker without options', async () => {
+    it('gives the static worker without options the environment of the server', async () => {
       await start({});
 
-      expect(FakePool.last.warm.mock.calls[0][1].env).toBeUndefined();
+      expect(FakePool.last.warm.mock.calls[0][1]().env).toEqual(process.env);
     });
 
     it('refuses options of the static worker that are not valid before it starts anything', () => {

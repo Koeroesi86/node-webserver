@@ -3,6 +3,7 @@ export { streamResponse } from './static';
 export * from './types';
 export { createWorkerBudget } from '@koeroesi86/node-worker/pool';
 export { closeWebSockets } from './websocket';
+export { omitEnvironment } from './utils';
 export { createCache } from './static';
 export { createRouteMatcher, type RouteMatcherResult } from './routing';
 export { getServerMetrics, registerMetricsSource, setMetricsCollector } from './metrics';

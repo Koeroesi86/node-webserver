@@ -68,6 +68,18 @@ describe('createInstanceHandler', () => {
     expect(runtime.appPid?.()).toBe(4321);
   });
 
+  it('tells a worker server which variables its workers do not get, also ones named later', () => {
+    const hiddenEnv = new Set<string>();
+    createInstanceHandler({ hostname: 'worker.localhost', protocol: 'http', type: 'worker', options: { root: '/' } }, {}, { logger, hiddenEnv });
+    hiddenEnv.add('LATER_TOKEN');
+
+    const [[{ omitEnv }]] = jest.mocked(middleware).mock.calls.slice(-1);
+
+    expect(Array.from(omitEnv?.() ?? [])).toEqual(['LATER_TOKEN']);
+    // the other tests look at the first call
+    jest.mocked(middleware).mockClear();
+  });
+
   it('leaves the waiting for the requests of a worker server to its pool', async () => {
     const { close } = createInstanceHandler({ hostname: 'worker.localhost', protocol: 'http', type: 'worker', options: { root: '/' } }, {}, { logger });
 

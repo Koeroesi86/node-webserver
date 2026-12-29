@@ -40,10 +40,21 @@ describe('proxyMiddleware', () => {
     const runtime: ServerRuntime = {};
     proxyMiddleware(server, runtime, createMockLogger());
 
-    expect(spawn).toHaveBeenCalledWith('node', ['server.js', '--port', '3001'], { stdio: 'pipe' });
+    expect(spawn).toHaveBeenCalledWith('node', ['server.js', '--port', '3001'], { stdio: 'pipe', env: process.env });
     expect(server.proxyOptions).toMatchObject({ hostname: 'localhost', port: [3001] });
     expect(server.serverOptions?.proxyTarget).toBe('http://localhost:3001');
     expect(runtime.child).toBe(jest.mocked(spawn).mock.results[0].value);
+  });
+
+  it('keeps the variables it is told to from the child', () => {
+    addPort(3007);
+    process.env.PROXY_TEST_TOKEN = 'secret';
+
+    proxyMiddleware(instance(), {}, createMockLogger(), new Set(['PROXY_TEST_TOKEN']));
+    delete process.env.PROXY_TEST_TOKEN;
+
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(spawn).mock.calls[0][2].env).not.toHaveProperty('PROXY_TEST_TOKEN');
   });
 
   it('logs what the child writes, which would otherwise fill the pipe', () => {
@@ -88,7 +99,7 @@ describe('proxyMiddleware', () => {
     const server = instance({ childOptions: { command: 'node', args: (port) => [`--p=${port}`, '%PORT%'] } });
     start(server);
 
-    expect(spawn).toHaveBeenCalledWith('node', ['--p=3002', '3002'], { stdio: 'pipe' });
+    expect(spawn).toHaveBeenCalledWith('node', ['--p=3002', '3002'], { stdio: 'pipe', env: process.env });
   });
 
   it('proxies https servers to the child over http', () => {
@@ -107,7 +118,7 @@ describe('proxyMiddleware', () => {
     });
     start(server);
 
-    expect(spawn).toHaveBeenCalledWith('app', ['--port', '4000'], { stdio: 'pipe' });
+    expect(spawn).toHaveBeenCalledWith('app', ['--port', '4000'], { stdio: 'pipe', env: process.env });
     expect(server.serverOptions?.proxyTarget).toBe('http://example.test:4000');
   });
 

@@ -209,6 +209,12 @@ or `{ http: [...], https: [...] }` per server. Nobody is trusted by default. It 
 `forwardedHeaders: 'pass'` sends the headers of the client untouched, for a target that needs the original chain (it can be spoofed if the target trusts it blindly), `'none'` sends no forwarding headers at all.
 The client address workers get (`remoteAddress`) does not follow `trustedProxies` yet.
 
+#### The environment of workers and child applications
+
+Express workers, the static worker and the applications of `child` servers get the environment of the server, **except the variables that any server names in `dynamic.tokenEnv`**: they control where a host is proxied to.
+A worker that needs one gets it from `options.env`, for example `env: { APP_PROXY_TOKEN: process.env.APP_PROXY_TOKEN }`. Lambdas get a short list of variables only, see [Lambdas](#lambdas).
+This stops accidental leaks, not hostile code: all processes run as the same user, which can read the environment the server was started with.
+
 ### Metrics for workers
 
 A worker can ask the server how it is doing with `event.getMetrics()`, which makes it easy to add a health or metrics endpoint. The server and the workers are different processes, so this is a question over the channel to the server,

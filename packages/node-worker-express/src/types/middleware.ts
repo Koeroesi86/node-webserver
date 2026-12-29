@@ -82,6 +82,8 @@ export interface MiddlewareOptions {
   /** a request that matches no route looks for a worker in the files under the root, as without routes. With `false` it is answered with 404. Defaults to true. */
   fallthrough?: boolean;
   env?: object;
+  /** the variables of the environment of this process that the workers do not get, asked for when a worker is started. A variable that `env` sets is passed on. */
+  omitEnv?: () => Iterable<string>;
   /**
    * the worker file for the paths that no worker answers. With the default one, a path that does not exist is answered with 404 by the middleware itself, without a worker:
    * another one is asked for those too, as it may answer them in its own way.

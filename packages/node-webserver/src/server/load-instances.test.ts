@@ -40,6 +40,27 @@ describe('loadInstances', () => {
   };
   const server = (name: string, hostname: string) => write(name, `module.exports = { hostname: '${hostname}', protocol: 'http' };`);
 
+  it('collects the variables that hold a token before it starts any server', () => {
+    const first = server('first.js', 'first.localhost');
+    const proxy = write(
+      'proxy.js',
+      "module.exports = { hostname: 'b.localhost', protocol: 'http', type: 'proxy', proxyOptions: { dynamic: { tokenEnv: 'LOAD_TEST_TOKEN' } } };"
+    );
+    process.env.LOAD_TEST_TOKEN = 'secret';
+    const hiddenEnv = new Set<string>();
+    const hiddenAtStart: string[][] = [];
+    jest.mocked(createInstanceHandler).mockImplementationOnce(() => {
+      hiddenAtStart.push(Array.from(hiddenEnv));
+      return { handler: jest.fn(), close: jest.fn() };
+    });
+
+    loadInstances([first, proxy], [], createMockLogger(), { hiddenEnv });
+    delete process.env.LOAD_TEST_TOKEN;
+
+    // the first server is started first, the one that names the variable after it
+    expect(hiddenAtStart).toEqual([['LOAD_TEST_TOKEN']]);
+  });
+
   it('reads the crontab of a server next to its file, and keeps the server that runs when only the crontab file changes', () => {
     write('jobs.crontab', '# nightly\n\n@daily true\n');
     const source = write('server.js', "module.exports = { hostname: 'a.localhost', protocol: 'http', crontab: './jobs.crontab' };");

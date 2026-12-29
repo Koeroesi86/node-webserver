@@ -7,7 +7,7 @@ const settle = () => new Promise(process.nextTick);
 describe('createAppRegistry', () => {
   const logger = createMockLogger();
   const report = { targets: [], certificates: [], crontabs: [] };
-  const run = { nodeWebserver: 'app-start' as const, key: 'a', hostname: 'a.localhost', command: 'node', args: ['app.js', '4000'] };
+  const run = { nodeWebserver: 'app-start' as const, key: 'a', hostname: 'a.localhost', command: 'node', args: ['app.js', '4000'], omitEnv: ['PATH'] };
   const claim = { nodeWebserver: 'app-claim' as const, key: 'a' };
   const release = { nodeWebserver: 'app-release' as const, key: 'a' };
 
@@ -43,7 +43,9 @@ describe('createAppRegistry', () => {
     const port = { nodeWebserver: 'app-port', key: 'a', port: 4000 };
     expect(fronts.map(({ send }) => send.mock.calls.filter(([{ nodeWebserver }]) => nodeWebserver === 'app-port'))).toEqual(Array(2).fill([[port]]));
     expect(ports.take).toHaveBeenCalledTimes(1);
-    expect(start.mock.calls).toEqual([['node', ['app.js', '4000'], { stdio: 'pipe' }]]);
+    expect(start.mock.calls).toEqual([['node', ['app.js', '4000'], { stdio: 'pipe', env: expect.any(Object) }]]);
+    // the variables the front named are left out, `PATH` here
+    expect(start.mock.calls[0]).not.toHaveProperty('2.env.PATH');
   });
 
   it('tells the fronts the processes that run, a front that comes later too', async () => {

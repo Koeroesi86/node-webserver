@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { omitEnvironment } from '@koeroesi86/node-worker-express';
 import type { ChildProcess } from 'child_process';
 import { setupChildListener } from '../children';
 import createPortPool from './create-port-pool';
@@ -20,7 +21,7 @@ interface App {
   /** set by the configuration, and not one of the pool */
   fixed: boolean;
   /** what to start once the port is free */
-  waiting?: { hostname: string; command: string; args: string[] };
+  waiting?: { hostname: string; command: string; args: string[]; omitEnv: string[] };
   child?: ChildProcess;
   /** a front said what to start, which the first one does */
   ordered?: boolean;
@@ -56,9 +57,9 @@ const createAppRegistry = (logger: Logger, { ports = createPortPool(), start = s
   const giveBack = ({ fixed, number }: App) => number !== undefined && !fixed && ports.give(number);
 
   /** some failures to start a process are thrown rather than emitted as its `error`, which would end the primary, and with it every server */
-  const spawnApp = ({ hostname, command, args }: NonNullable<App['waiting']>) => {
+  const spawnApp = ({ hostname, command, args, omitEnv }: NonNullable<App['waiting']>) => {
     try {
-      return start(command, args, { stdio: 'pipe' });
+      return start(command, args, { stdio: 'pipe', env: omitEnvironment(process.env, omitEnv) });
     } catch (error) {
       logger.error(`[${getDate()}] [${hostname}] ${command} could not be started:`, error);
       return undefined;
@@ -137,12 +138,12 @@ const createAppRegistry = (logger: Logger, { ports = createPortPool(), start = s
     );
   };
 
-  const order = ({ key, hostname, command, args }: Extract<FrontServiceMessage, { nodeWebserver: 'app-start' }>) => {
+  const order = ({ key, hostname, command, args, omitEnv }: Extract<FrontServiceMessage, { nodeWebserver: 'app-start' }>) => {
     const app = apps.get(key);
     if (!app || app.ordered) return;
 
     app.ordered = true;
-    app.waiting = { hostname, command, args };
+    app.waiting = { hostname, command, args, omitEnv };
     startWaiting();
   };
 

@@ -104,6 +104,8 @@ const createServer = async (
   const unregisterMetrics = registerServerMetrics(workerBudget.getStats, lambdaStats);
   // and the limit of the compressed responses, which every server of the process has for itself
   const compressionBudget = createCompressionBudget();
+  // only ever grows: a worker that runs on through a reload keeps what it was started with
+  const hiddenEnv = new Set<string>();
 
   const reloader = createServerReloader(
     servers,
@@ -114,6 +116,7 @@ const createServer = async (
         workerBudget,
         lambdaStats,
         compressionBudget,
+        hiddenEnv,
         configuration,
         front,
         sharedTargets,

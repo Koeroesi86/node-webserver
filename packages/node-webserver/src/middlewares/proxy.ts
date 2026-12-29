@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { omitEnvironment } from '@koeroesi86/node-worker-express';
 import type { RequestHandler } from 'express';
 
 import { getFreePort } from '../utils';
@@ -7,7 +8,7 @@ import { PROXY_PROTOCOLS } from '../constants';
 import proxyServerMiddleware from './proxy-server';
 import type { Logger, ServerConfig, ServerRuntime } from '../types';
 
-const proxyMiddleware = (instance: ServerConfig, runtime: ServerRuntime, logger: Logger): RequestHandler => {
+const proxyMiddleware = (instance: ServerConfig, runtime: ServerRuntime, logger: Logger, omitEnv: Iterable<string> = []): RequestHandler => {
   const { childOptions, proxyOptions, serverOptions } = instance;
 
   if (!childOptions || !proxyOptions || !serverOptions) {
@@ -30,7 +31,7 @@ const proxyMiddleware = (instance: ServerConfig, runtime: ServerRuntime, logger:
     serverOptions.proxyTarget = `${PROXY_PROTOCOLS[serverOptions.protocol]}://${proxyOptions.hostname}:${port}`;
   }
 
-  runtime.child = spawn(command, childArgs || [], { stdio: 'pipe' });
+  runtime.child = spawn(command, childArgs || [], { stdio: 'pipe', env: omitEnvironment(process.env, omitEnv) });
   // reads what it writes, which would otherwise fill the pipe, and logs why it could not be started
   runtime.flushChildOutput = setupChildListener(runtime.child, instance.hostname, logger);
 
