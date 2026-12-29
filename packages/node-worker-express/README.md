@@ -61,6 +61,7 @@ Things to know:
   A middleware in front that changes the body in another way does not see it, set `handOffResponses: 0` then.
 - The connection is closed after the body (`Connection: close`), a client opens a new one for its next request.
 - The worker closes the connection of a client that takes nothing for `limitResponseTimeout`. A worker that dies while it writes leaves the client with a truncated body.
+- A head the server cannot use, a header name that is not valid for one, is answered with 502.
 
 Producing very small chunks is wasteful, as every part takes a message to the main process: collect them into parts of some KiB.
 
