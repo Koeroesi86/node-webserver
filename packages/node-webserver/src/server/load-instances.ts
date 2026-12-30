@@ -94,6 +94,8 @@ interface Shared {
   configurationFile?: string;
   /** told the crontab files of the servers before they are checked, to watch also the ones that are refused */
   want?: (files: string[]) => void;
+  /** gets the variables that hold a token, which workers and child applications do not get */
+  hiddenEnv?: Set<string>;
 }
 
 const start = (candidate: Candidate, previous: LoadedInstance[], logger: Logger, shared: Shared): LoadedInstance => ({
@@ -134,6 +136,8 @@ const loadInstances = (servers: Configuration['servers'], previous: LoadedInstan
   candidates.filter(isLoaded).forEach((loaded) => {
     loaded.crontab = readCrontab(loaded.instance);
   });
+  // all of them before anything is started, as a worker of one server must not get the token of another one
+  candidates.flatMap(({ instance }) => instance.proxyOptions?.dynamic?.tokenEnv ?? []).forEach((name) => shared.hiddenEnv?.add(name));
   // the certificates are read again for every server, the running ones too, as they are renewed without the definition changing
   setupSecureContexts(candidates);
 

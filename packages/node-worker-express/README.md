@@ -28,6 +28,9 @@ pnpm --filter @koeroesi86/node-worker-express start
 
 A middleware without a `workerBudget` stops its workers when the process exits. With one it does not: call `budget.close()` from an exit listener, which stops the workers of all the pools in it at once.
 
+The workers get the environment of the process, with `env` over it. `omitEnv: () => ['SECRET']` names variables they do not get, asked for each time a worker is started. A variable that `env` sets is passed on.
+This stops accidental leaks, not hostile code, which runs as the same user and can read the environment the process was started with.
+
 For all options see [types](https://github.com/Koeroesi86/node-webserver/blob/master/packages/node-worker-express/src/types/middleware.ts).
 
 ## Streaming a response

@@ -13,6 +13,8 @@ interface Options {
   fingerprint?: string;
   portLookup?: PortLookup;
   logger: Logger;
+  /** the variables the application does not get */
+  omitEnv?: Iterable<string>;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Options {
  */
 const sharedChildMiddleware = (
   instance: ServerConfig,
-  { apps, fingerprint, portLookup, logger }: Options
+  { apps, fingerprint, portLookup, logger, omitEnv = [] }: Options
 ): { handler: RequestHandler; close: () => void; pid: () => number | undefined } => {
   const { childOptions, proxyOptions, serverOptions } = instance;
 
@@ -43,7 +45,7 @@ const sharedChildMiddleware = (
     if (closed) return;
 
     const asWritten = Array.isArray(args) ? args : [];
-    apps.start(key, instance.hostname, command, fixed ? asWritten : fillPort(port));
+    apps.start(key, instance.hostname, command, fixed ? asWritten : fillPort(port), Array.from(omitEnv));
     proxy ??= createProxy(`${PROXY_PROTOCOLS[serverOptions.protocol]}://${proxyOptions.hostname || 'localhost'}:${port}`);
   });
   started.catch((error) => logger.error(`[${getDate()}] The application of ${instance.hostname} cannot be started:`, error));

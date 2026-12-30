@@ -6,6 +6,7 @@ import { createPathLatency, createSlotCounter, registerMetricsSource } from '../
 import { createProbe, createStaticWorkerOptions, createWatchedProbe, warmPaths } from '../static';
 import { createRequestHandler } from '../request';
 import { createRouteTable, createTargetResolver } from '../routing';
+import { omitEnvironment } from '../utils';
 import { MiddlewareOptions, WorkerMiddleware } from '../types';
 
 const workerMiddleware = (options: MiddlewareOptions): WorkerMiddleware => {
@@ -32,12 +33,13 @@ const workerMiddleware = (options: MiddlewareOptions): WorkerMiddleware => {
     budget: config.workerBudget,
   });
   // a function, as copying the environment is costly and only needed when a worker is started, not for every request
+  const inheritedEnv = () => omitEnvironment(process.env, config.omitEnv?.() ?? []);
   const workerOptions = () => ({
-    env: { ...process.env, ...config.env },
+    env: { ...inheritedEnv(), ...config.env },
     cwd: config.cwd,
   });
   // validated before anything is started
-  const staticWorkerOptions = createStaticWorkerOptions(config.static);
+  const staticWorkerOptions = createStaticWorkerOptions(config.static, inheritedEnv);
   if (config.warmStaticWorker) {
     workerPool.warm(config.staticWorker, staticWorkerOptions);
   }
